@@ -1,0 +1,326 @@
+import { existsSync, statSync } from 'node:fs'
+import { basename } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import type {
+  BootstrapData,
+  CreateAssessmentInput,
+  CreateLedgerEntryInput,
+  CreateLessonInput,
+  CreateStudentInput,
+  DataRootInfo,
+  Material,
+  MaterialCategory,
+  SaveApiProfileInput,
+  SaveResumeInput,
+  SaveWeaknessReportInput,
+  UiSettings,
+  UpdateStudentInput,
+  UploadedFilePayload
+} from '@shared/types'
+import { TutorDatabase } from './db'
+import {
+  copyFilesToPublicLibrary,
+  copyFilesToStudentFolder,
+  listPublicLibraryFiles,
+  removeRelativeFileIfExists,
+  writeUploadedFilesToStudentFolder
+} from './files'
+import { generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } from './llm'
+import { ensureTutorDeskDirs, resolveInsideDataRoot, saveCustomDataRootPath } from './paths'
+
+export interface AppRuntimeContext {
+  getDb(): TutorDatabase
+  getDataRoot(): DataRootInfo
+  switchDataRoot(nextRootPath: string): DataRootInfo
+}
+
+export function registerTutorIpc(ctx: AppRuntimeContext): void {
+  ipcMain.handle('tb:getBootstrap', (): BootstrapData => {
+    const db = ctx.getDb()
+    const settings = db.getSettings()
+    const students = db.listStudents()
+    let activeId = settings.activeStudentId
+    if (!activeId || !students.some((s) => s.id === activeId)) {
+      activeId = students[0]?.id ?? null
+      if (activeId !== settings.activeStudentId) {
+        db.updateSettings({ activeStudentId: activeId })
+      }
+    }
+    const activeStudentBundle = activeId ? db.getStudentDetail(activeId) : null
+
+    return {
+      dataRoot: ctx.getDataRoot(),
+      settings: db.getSettings(),
+      students,
+      activeStudentBundle,
+      resume: db.getResume(),
+      apiProfiles: db.listApiProfiles()
+    }
+  })
+
+  ipcMain.handle('tb:updateSettings', (_e, patch: Partial<UiSettings>) => {
+    return ctx.getDb().updateSettings(patch)
+  })
+
+  ipcMain.handle('tb:getDataRootInfo', () => {
+    return ctx.getDataRoot()
+  })
+
+  ipcMain.handle('tb:chooseDataRootDir', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const result = await dialog.showOpenDialog(win ?? undefined!, {
+      title: '选择 TutorDesk 本地数据存储目录',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled || !result.filePaths[0]) {
+      return { changed: false, dataRoot: ctx.getDataRoot() }
+    }
+    const selected = result.filePaths[0]
+    const targetRoot =
+      basename(selected).toLowerCase() === 'tutordesk' ? selected : `${selected}\\TutorDesk`
+    saveCustomDataRootPath(app.getPath('userData'), targetRoot)
+    const nextDataRoot = ctx.switchDataRoot(targetRoot)
+    return { changed: true, dataRoot: nextDataRoot }
+  })
+
+  ipcMain.handle('tb:openInExplorer', async (_e, relativePath?: string) => {
+    try {
+      const root = ctx.getDataRoot().dataRootPath
+      const target = relativePath ? resolveInsideDataRoot(root, relativePath) : root
+      if (!existsSync(target)) {
+        return { ok: false, error: `路径不存在：${target}` }
+      }
+      if (statSync(target).isFile()) {
+        shell.showItemInFolder(target)
+        return { ok: true }
+      }
+      const err = await shell.openPath(target)
+      return err ? { ok: false, error: err } : { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('tb:listStudents', () => ctx.getDb().listStudents())
+  ipcMain.handle('tb:getStudentDetail', (_e, studentId: number) => ctx.getDb().getStudentDetail(studentId))
+  ipcMain.handle('tb:createStudent', (_e, input: CreateStudentInput) => {
+    const bundle = ctx.getDb().createStudent(input)
+    ctx.getDb().updateSettings({ activeStudentId: bundle.student.id })
+    return bundle
+  })
+  ipcMain.handle('tb:updateStudent', (_e, studentId: number, patch: UpdateStudentInput) =>
+    ctx.getDb().updateStudent(studentId, patch)
+  )
+  ipcMain.handle('tb:deleteStudent', (_e, studentId: number) => {
+    ctx.getDb().deleteStudent(studentId)
+  })
+
+  ipcMain.handle('tb:listAllLessons', () => ctx.getDb().listAllLessons())
+  ipcMain.handle('tb:createLesson', (_e, input: CreateLessonInput) => ctx.getDb().createLesson(input))
+  ipcMain.handle(
+    'tb:updateLesson',
+    (
+      _e,
+      lessonId: number,
+      patch: Partial<{
+        lesson_datetime: string
+        duration_hours: number
+        chapter: string
+        homework_status: string
+        status: 'scheduled' | 'completed' | 'canceled'
+        summary: string | null
+      }>
+    ) => ctx.getDb().updateLesson(lessonId, patch)
+  )
+  ipcMain.handle('tb:deleteLesson', (_e, lessonId: number) => ctx.getDb().deleteLesson(lessonId))
+
+  ipcMain.handle('tb:createAssessment', (_e, input: CreateAssessmentInput) =>
+    ctx.getDb().createAssessment(input)
+  )
+  ipcMain.handle('tb:deleteAssessment', (_e, assessmentId: number) =>
+    ctx.getDb().deleteAssessment(assessmentId)
+  )
+
+  ipcMain.handle('tb:listAllMaterials', (_e, categoryFilter?: MaterialCategory) =>
+    ctx.getDb().listAllMaterials(categoryFilter)
+  )
+
+  ipcMain.handle(
+    'tb:pickAndArchiveStudentFiles',
+    async (
+      event,
+      input: { studentId: number; category: MaterialCategory; note?: string; lessonId?: number }
+    ): Promise<Material[]> => {
+      const db = ctx.getDb()
+      const student = db.getStudent(input.studentId)
+      if (!student) throw new Error('学生不存在')
+
+      const win = BrowserWindow.fromWebContents(event.sender)
+      const res = await dialog.showOpenDialog(win ?? undefined!, {
+        title: `选择归档至 ${student.student_code}_${student.name} 的本地文件`,
+        properties: ['openFile', 'multiSelections']
+      })
+      if (res.canceled || res.filePaths.length === 0) return []
+
+      const copied = copyFilesToStudentFolder(ctx.getDataRoot().dataRootPath, student, res.filePaths)
+      return copied.map((item) =>
+        db.insertMaterialRecord({
+          student_id: student.id,
+          lesson_id: input.lessonId ?? null,
+          title: item.title,
+          category: input.category,
+          relative_path: item.relativePath,
+          note: input.note ?? null
+        })
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'tb:archiveUploadedStudentFiles',
+    (
+      _e,
+      input: {
+        studentId: number
+        category: MaterialCategory
+        files: UploadedFilePayload[]
+        note?: string
+        lessonId?: number
+      }
+    ): Material[] => {
+      const db = ctx.getDb()
+      const student = db.getStudent(input.studentId)
+      if (!student) throw new Error('学生不存在')
+
+      const written = writeUploadedFilesToStudentFolder(
+        ctx.getDataRoot().dataRootPath,
+        student,
+        input.files
+      )
+      return written.map((item) =>
+        db.insertMaterialRecord({
+          student_id: student.id,
+          lesson_id: input.lessonId ?? null,
+          title: item.title,
+          category: input.category,
+          relative_path: item.relativePath,
+          note: input.note ?? null
+        })
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'tb:updateMaterial',
+    (
+      _e,
+      materialId: number,
+      patch: Partial<Pick<Material, 'title' | 'category' | 'note' | 'mastery_status'>>
+    ) => ctx.getDb().updateMaterial(materialId, patch)
+  )
+
+  ipcMain.handle('tb:deleteMaterial', (_e, materialId: number, removeDiskFile = false) => {
+    const removed = ctx.getDb().deleteMaterial(materialId)
+    if (removed && removeDiskFile) {
+      removeRelativeFileIfExists(ctx.getDataRoot().dataRootPath, removed.relative_path)
+    }
+  })
+
+  ipcMain.handle('tb:openRelativeFile', async (_e, relativePath: string) => {
+    try {
+      const abs = resolveInsideDataRoot(ctx.getDataRoot().dataRootPath, relativePath)
+      if (!existsSync(abs)) {
+        return { ok: false, error: `本地文件不存在：${relativePath}` }
+      }
+      const err = await shell.openPath(abs)
+      return err ? { ok: false, error: err } : { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('tb:saveWeaknessReport', (_e, input: SaveWeaknessReportInput) =>
+    ctx.getDb().saveWeaknessReport(input)
+  )
+
+  ipcMain.handle('tb:listAllLedgerEntries', () => ctx.getDb().listAllLedgerEntries())
+  ipcMain.handle('tb:createLedgerEntry', (_e, input: CreateLedgerEntryInput) =>
+    ctx.getDb().createLedgerEntry(input)
+  )
+  ipcMain.handle('tb:deleteLedgerEntry', (_e, entryId: number) =>
+    ctx.getDb().deleteLedgerEntry(entryId)
+  )
+
+  ipcMain.handle('tb:getResume', () => ctx.getDb().getResume())
+  ipcMain.handle('tb:saveResume', (_e, input: SaveResumeInput) => ctx.getDb().saveResume(input))
+
+  ipcMain.handle('tb:listApiProfiles', () => ctx.getDb().listApiProfiles())
+  ipcMain.handle('tb:saveApiProfile', (_e, input: SaveApiProfileInput) =>
+    ctx.getDb().saveApiProfile(input)
+  )
+  ipcMain.handle('tb:setActiveApiProfile', (_e, profileId: number) =>
+    ctx.getDb().setActiveApiProfile(profileId)
+  )
+  ipcMain.handle('tb:deleteApiProfile', (_e, profileId: number) =>
+    ctx.getDb().deleteApiProfile(profileId)
+  )
+  ipcMain.handle(
+    'tb:testApiConnection',
+    async (_e, input?: { base_url: string; model_name: string; api_key: string }) => {
+      const target = input || ctx.getDb().getActiveApiProfile()
+      if (!target) {
+        return { ok: false, message: '尚未配置任何 API 预设' }
+      }
+      return testOpenAiConnection(target)
+    }
+  )
+
+  ipcMain.handle('tb:generateAiPersona', async (_e, studentId: number) => {
+    const db = ctx.getDb()
+    const bundle = db.getStudentDetail(studentId)
+    const profile = db.getActiveApiProfile()
+    const generated = await generatePersonaWithAi(bundle, profile)
+    const updated = db.updateStudent(studentId, {
+      student_persona: generated.student_persona,
+      parent_persona: generated.parent_persona
+    })
+    return { student: updated, model_used: generated.model_used }
+  })
+
+  ipcMain.handle('tb:generateAiWeaknessReport', async (_e, studentId: number) => {
+    const db = ctx.getDb()
+    const bundle = db.getStudentDetail(studentId)
+    const profile = db.getActiveApiProfile()
+    const generated = await generateWeaknessWithAi(ctx.getDataRoot().dataRootPath, bundle, profile)
+    return db.saveWeaknessReport({
+      student_id: studentId,
+      source_type: 'ai',
+      model_used: generated.model_used,
+      tags: generated.tags,
+      content: generated.content
+    })
+  })
+
+  ipcMain.handle('tb:listPublicFiles', () => listPublicLibraryFiles(ctx.getDataRoot().dataRootPath))
+  ipcMain.handle('tb:pickAndAddPublicFiles', async (event, category?: string) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const res = await dialog.showOpenDialog(win ?? undefined!, {
+      title: '添加文件至公共资料库',
+      properties: ['openFile', 'multiSelections']
+    })
+    if (res.canceled || res.filePaths.length === 0) {
+      return listPublicLibraryFiles(ctx.getDataRoot().dataRootPath)
+    }
+    return copyFilesToPublicLibrary(ctx.getDataRoot().dataRootPath, res.filePaths, category)
+  })
+
+  ipcMain.handle('tb:listPrepNotes', () => ctx.getDb().listPrepNotes())
+  ipcMain.handle(
+    'tb:savePrepNote',
+    (_e, input: { id?: string; title: string; studentId?: number | null; content: string }) =>
+      ctx.getDb().savePrepNote(input)
+  )
+  ipcMain.handle('tb:deletePrepNote', (_e, id: string) => ctx.getDb().deletePrepNote(id))
+}
+
+export { ensureTutorDeskDirs }

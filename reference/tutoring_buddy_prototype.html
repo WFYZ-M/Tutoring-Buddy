@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="h09">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tutoring Buddy — 家教辅助工作台（9+1 高级灰渐变皮肤）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    /* Default & Saved Dark Themes */
+    :root, [data-theme="warm"] {
+      --bg-titlebar: #181715;
+      --bg-sidebar: #1C1B19;
+      --bg-canvas: #22211E;
+      --bg-card: #2A2925;
+      --bg-card-inner: #23221F;
+      --bg-hover: #32302B;
+      --border-subtle: #3B3934;
+      --text-primary: #ECEAE4;
+      --text-secondary: #9C988E;
+      --text-muted: #76726A;
+      --accent: #D4A359;
+      --accent-text: #1C1B19;
+      --accent-soft: rgba(212, 163, 89, 0.16);
+      --accent-border: rgba(212, 163, 89, 0.45);
+      --positive: #6B9E78;
+      --positive-soft: rgba(107, 158, 120, 0.16);
+      --alert: #C96B59;
+      --alert-soft: rgba(201, 107, 89, 0.16);
+      --info: #7DA2A9;
+      --info-soft: rgba(125, 162, 169, 0.16);
+      --chart-line: #D4A359;
+      --chart-fill: rgba(212, 163, 89, 0.18);
+      --card-blur: none;
+      --card-shadow: none;
+      --memo-bg: linear-gradient(180deg, rgba(212, 163, 89, 0.14) 0%, #2A2925 100%);
+      --sec-basic: #D4A359;
+      --sec-persona: #7DA2A9;
+      --sec-calendar: #D4A359;
+      --sec-weakness: #C96B59;
+      --sec-ledger: #6B9E78;
+    }
+
+    [data-theme="prism"] {
+      --bg-titlebar: #0B0B0E;
+      --bg-sidebar: #09090B;
+      --bg-canvas: #0E0E11;
+      --bg-card: #141418;
+      --bg-card-inner: #101014;
+      --bg-hover: #1C1C23;
+      --border-subtle: #262630;
+      --text-primary: #F1F1F5;
+      --text-secondary: #9898A8;
+      --text-muted: #676778;
+      --accent: #8B5CF6;
+      --accent-text: #FFFFFF;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-border: rgba(139, 92, 246, 0.5);
+      --positive: #34D399;
+      --positive-soft: rgba(52, 211, 153, 0.14);
+      --alert: #F59E0B;
+      --alert-soft: rgba(245, 158, 11, 0.15);
+      --info: #38BDF8;
+      --info-soft: rgba(56, 189, 248, 0.15);
+      --chart-line: #38BDF8;
+      --chart-fill: rgba(56, 189, 248, 0.18);
+      --card-blur: none;
+      --card-shadow: inset 0 1px 0 0 rgba(255,255,255,0.08);
+      --memo-bg: linear-gradient(180deg, rgba(245, 158, 11, 0.12) 0%, #141418 100%);
+      --sec-basic: #38BDF8;
+      --sec-persona: #8B5CF6;
+      --sec-calendar: #38BDF8;
+      --sec-weakness: #F59E0B;
+      --sec-ledger: #34D399;
+    }
+
+    /* Shared frosted-glass foundation for all 9+1 Morandi Gradient Themes */
+    [data-theme^="m0"], [data-theme="morandi_mix"] {
+      --bg-card: rgba(255, 255, 255, 0.74);
+      --bg-card-inner: rgba(255, 255, 255, 0.56);
+      --bg-hover: rgba(255, 255, 255, 0.48);
+      --border-subtle: rgba(255, 255, 255, 0.72);
+      --text-primary: #1F242B;
+      --text-secondary: #4D5560;
+      --text-muted: #6E7682;
+      --accent-text: #FFFFFF;
+      --card-blur: blur(16px);
+      --card-shadow: 0 4px 20px rgba(30, 34, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    /* 01 莫兰迪青米 #6FB4BC -> #FFF0DE */
+    [data-theme="m01"] {
+      --bg-titlebar: rgba(232, 242, 241, 0.85);
+      --bg-sidebar: linear-gradient(180deg, rgba(111, 180, 188, 0.24) 0%, rgba(255, 240, 222, 0.62) 100%);
+      --bg-canvas: linear-gradient(145deg, #9ACCD1 0%, #DFEAE7 48%, #FFF0DE 100%);
+      --accent: #4C949C;
+      --accent-soft: rgba(111, 180, 188, 0.2);
+      --accent-border: rgba(76, 148, 156, 0.45);
+      --positive: #3D8B68;
+      --positive-soft: rgba(61, 139, 104, 0.14);
+      --alert: #B8654B;
+      --alert-soft: rgba(184, 101, 75, 0.14);
+      --info: #4C949C;
+      --info-soft: rgba(111, 180, 188, 0.2);
+      --chart-line: #4C949C;
+      --chart-fill: rgba(111, 180, 188, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(255, 240, 222, 0.92), rgba(255, 255, 255, 0.78));
+      --sec-basic: #4C949C; --sec-persona: #4C949C; --sec-calendar: #4C949C; --sec-weakness: #B8654B; --sec-ledger: #3D8B68;
+    }
+
+    /* 02 米紫 #8379A8 -> #FFE6E3 */
+    [data-theme="m02"] {
+      --bg-titlebar: rgba(238, 232, 242, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(131, 121, 168, 0.24) 0%, rgba(255, 230, 227, 0.6) 100%);
+      --bg-canvas: linear-gradient(145deg, #A49BC4 0%, #DFD4DF 50%, #FFE6E3 100%);
+      --accent: #6E6396;
+      --accent-soft: rgba(131, 121, 168, 0.18);
+      --accent-border: rgba(110, 99, 150, 0.45);
+      --positive: #4E8A6E;
+      --positive-soft: rgba(78, 138, 110, 0.14);
+      --alert: #B85C68;
+      --alert-soft: rgba(184, 92, 104, 0.14);
+      --info: #6E6396;
+      --info-soft: rgba(131, 121, 168, 0.18);
+      --chart-line: #6E6396;
+      --chart-fill: rgba(131, 121, 168, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(255, 230, 227, 0.9), rgba(255, 255, 255, 0.78));
+      --sec-basic: #6E6396; --sec-persona: #6E6396; --sec-calendar: #6E6396; --sec-weakness: #B85C68; --sec-ledger: #4E8A6E;
+    }
+
+    /* 03 烟粉冰蓝 #D17AAA -> #E3FDFF */
+    [data-theme="m03"] {
+      --bg-titlebar: rgba(244, 235, 245, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(209, 122, 170, 0.22) 0%, rgba(227, 253, 255, 0.65) 100%);
+      --bg-canvas: linear-gradient(145deg, #DDA0C2 0%, #E2E5F3 50%, #E3FDFF 100%);
+      --accent: #B45B8D;
+      --accent-soft: rgba(209, 122, 170, 0.18);
+      --accent-border: rgba(180, 91, 141, 0.42);
+      --positive: #3B8E8C;
+      --positive-soft: rgba(59, 142, 140, 0.14);
+      --alert: #B45B8D;
+      --alert-soft: rgba(209, 122, 170, 0.18);
+      --info: #4D98A8;
+      --info-soft: rgba(77, 152, 168, 0.16);
+      --chart-line: #B45B8D;
+      --chart-fill: rgba(209, 122, 170, 0.22);
+      --memo-bg: linear-gradient(135deg, rgba(227, 253, 255, 0.88), rgba(255, 255, 255, 0.78));
+      --sec-basic: #4D98A8; --sec-persona: #B45B8D; --sec-calendar: #B45B8D; --sec-weakness: #B45B8D; --sec-ledger: #3B8E8C;
+    }
+
+    /* 04 橄榄青灰 #9F9E6D -> #74769B */
+    [data-theme="m04"] {
+      --bg-titlebar: rgba(235, 237, 229, 0.88);
+      --bg-sidebar: linear-gradient(180deg, rgba(159, 158, 109, 0.26) 0%, rgba(116, 118, 155, 0.24) 100%);
+      --bg-canvas: linear-gradient(145deg, #BEBFA0 0%, #D9E2DC 52%, #C9CDE0 100%);
+      --accent: #63668B;
+      --accent-soft: rgba(116, 118, 155, 0.18);
+      --accent-border: rgba(99, 102, 139, 0.42);
+      --positive: #6E7647;
+      --positive-soft: rgba(159, 158, 109, 0.22);
+      --alert: #9A5E4B;
+      --alert-soft: rgba(154, 94, 75, 0.15);
+      --info: #63668B;
+      --info-soft: rgba(116, 118, 155, 0.18);
+      --chart-line: #63668B;
+      --chart-fill: rgba(159, 158, 109, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(159, 158, 109, 0.2), rgba(255, 255, 255, 0.8));
+      --sec-basic: #63668B; --sec-persona: #6E7647; --sec-calendar: #6E7647; --sec-weakness: #9A5E4B; --sec-ledger: #6E7647;
+    }
+
+    /* 05 粉饼砖红米 #8A3F3F -> #FFF0DF */
+    [data-theme="m05"] {
+      --bg-titlebar: rgba(244, 234, 228, 0.88);
+      --bg-sidebar: linear-gradient(180deg, rgba(138, 63, 63, 0.2) 0%, rgba(255, 240, 223, 0.65) 100%);
+      --bg-canvas: linear-gradient(145deg, #B57A76 0%, #E7D2CA 50%, #FFF0DF 100%);
+      --accent: #8A3F3F;
+      --accent-soft: rgba(138, 63, 63, 0.15);
+      --accent-border: rgba(138, 63, 63, 0.42);
+      --positive: #4E8262;
+      --positive-soft: rgba(78, 130, 98, 0.14);
+      --alert: #8A3F3F;
+      --alert-soft: rgba(138, 63, 63, 0.15);
+      --info: #8C6458;
+      --info-soft: rgba(140, 100, 88, 0.15);
+      --chart-line: #8A3F3F;
+      --chart-fill: rgba(138, 63, 63, 0.18);
+      --memo-bg: linear-gradient(135deg, rgba(255, 240, 223, 0.92), rgba(255, 255, 255, 0.8));
+      --sec-basic: #8A3F3F; --sec-persona: #8A3F3F; --sec-calendar: #8C6458; --sec-weakness: #8A3F3F; --sec-ledger: #4E8262;
+    }
+
+    /* 06 雾紫嫩绿 #898CC7 -> #E4F6DA */
+    [data-theme="m06"] {
+      --bg-titlebar: rgba(235, 240, 242, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(137, 140, 199, 0.24) 0%, rgba(228, 246, 218, 0.62) 100%);
+      --bg-canvas: linear-gradient(145deg, #A2A5D4 0%, #D4E1DC 52%, #E4F6DA 100%);
+      --accent: #686BB0;
+      --accent-soft: rgba(137, 140, 199, 0.2);
+      --accent-border: rgba(104, 107, 176, 0.44);
+      --positive: #4A8B5C;
+      --positive-soft: rgba(74, 139, 92, 0.15);
+      --alert: #B5655C;
+      --alert-soft: rgba(181, 101, 92, 0.14);
+      --info: #686BB0;
+      --info-soft: rgba(137, 140, 199, 0.18);
+      --chart-line: #686BB0;
+      --chart-fill: rgba(137, 140, 199, 0.22);
+      --memo-bg: linear-gradient(135deg, rgba(228, 246, 218, 0.88), rgba(255, 255, 255, 0.8));
+      --sec-basic: #686BB0; --sec-persona: #686BB0; --sec-calendar: #4A8B5C; --sec-weakness: #B5655C; --sec-ledger: #4A8B5C;
+    }
+
+    /* 07 天灰紫 #87AEBE -> #FCE5FF */
+    [data-theme="m07"] {
+      --bg-titlebar: rgba(235, 240, 245, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(135, 174, 190, 0.24) 0%, rgba(252, 229, 255, 0.58) 100%);
+      --bg-canvas: linear-gradient(145deg, #A3C3D0 0%, #DFDDF0 52%, #FCE5FF 100%);
+      --accent: #5D8B9E;
+      --accent-soft: rgba(135, 174, 190, 0.2);
+      --accent-border: rgba(93, 139, 158, 0.45);
+      --positive: #448B73;
+      --positive-soft: rgba(68, 139, 115, 0.14);
+      --alert: #A9628A;
+      --alert-soft: rgba(169, 98, 138, 0.15);
+      --info: #5D8B9E;
+      --info-soft: rgba(135, 174, 190, 0.2);
+      --chart-line: #5D8B9E;
+      --chart-fill: rgba(135, 174, 190, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(252, 229, 255, 0.85), rgba(255, 255, 255, 0.8));
+      --sec-basic: #5D8B9E; --sec-persona: #A9628A; --sec-calendar: #5D8B9E; --sec-weakness: #A9628A; --sec-ledger: #448B73;
+    }
+
+    /* 08 薄荷奶杏 #7FBB8A -> #FFE8DE */
+    [data-theme="m08"] {
+      --bg-titlebar: rgba(235, 243, 236, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(127, 187, 138, 0.24) 0%, rgba(255, 232, 222, 0.62) 100%);
+      --bg-canvas: linear-gradient(145deg, #9ECDA6 0%, #DFEAD9 50%, #FFE8DE 100%);
+      --accent: #4E935B;
+      --accent-soft: rgba(127, 187, 138, 0.2);
+      --accent-border: rgba(78, 147, 91, 0.45);
+      --positive: #4E935B;
+      --positive-soft: rgba(127, 187, 138, 0.2);
+      --alert: #C06E5B;
+      --alert-soft: rgba(192, 110, 91, 0.15);
+      --info: #4E935B;
+      --info-soft: rgba(127, 187, 138, 0.18);
+      --chart-line: #4E935B;
+      --chart-fill: rgba(127, 187, 138, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(255, 232, 222, 0.92), rgba(255, 255, 255, 0.8));
+      --sec-basic: #4E935B; --sec-persona: #4E935B; --sec-calendar: #4E935B; --sec-weakness: #C06E5B; --sec-ledger: #4E935B;
+    }
+
+    /* 09 薰衣草冰紫 #BE87B9 -> #E8E5FF */
+    [data-theme="m09"] {
+      --bg-titlebar: rgba(241, 235, 245, 0.86);
+      --bg-sidebar: linear-gradient(180deg, rgba(190, 135, 185, 0.24) 0%, rgba(232, 229, 255, 0.62) 100%);
+      --bg-canvas: linear-gradient(145deg, #CFA4CB 0%, #E0D8EE 50%, #E8E5FF 100%);
+      --accent: #9A6195;
+      --accent-soft: rgba(190, 135, 185, 0.2);
+      --accent-border: rgba(154, 97, 149, 0.45);
+      --positive: #4D8B74;
+      --positive-soft: rgba(77, 139, 116, 0.14);
+      --alert: #9A6195;
+      --alert-soft: rgba(190, 135, 185, 0.2);
+      --info: #7873B8;
+      --info-soft: rgba(120, 115, 184, 0.16);
+      --chart-line: #9A6195;
+      --chart-fill: rgba(190, 135, 185, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(232, 229, 255, 0.9), rgba(255, 255, 255, 0.8));
+      --sec-basic: #7873B8; --sec-persona: #9A6195; --sec-calendar: #7873B8; --sec-weakness: #9A6195; --sec-ledger: #4D8B74;
+    }
+
+    /* 10 综合融合版（01~09 全色系和谐协同） */
+    [data-theme="morandi_mix"] {
+      --bg-titlebar: rgba(246, 245, 249, 0.84);
+      --bg-sidebar: linear-gradient(180deg, rgba(135, 174, 190, 0.22) 0%, rgba(232, 229, 255, 0.42) 52%, rgba(255, 240, 222, 0.56) 100%);
+      --bg-canvas:
+        radial-gradient(circle at 12% 14%, rgba(111, 180, 188, 0.34), transparent 42%),
+        radial-gradient(circle at 86% 18%, rgba(190, 135, 185, 0.28), transparent 44%),
+        radial-gradient(circle at 82% 84%, rgba(228, 246, 218, 0.65), transparent 48%),
+        radial-gradient(circle at 18% 86%, rgba(255, 232, 222, 0.7), transparent 46%),
+        linear-gradient(145deg, #E8E5FF 0%, #F7F5F2 50%, #FFF0DF 100%);
+      --accent: #7469A6; /* 02 米紫 + 06 雾紫 */
+      --accent-soft: rgba(131, 121, 168, 0.16);
+      --accent-border: rgba(131, 121, 168, 0.42);
+      --positive: #4E935B; /* 08 绿得刚刚好 */
+      --positive-soft: rgba(127, 187, 138, 0.2);
+      --alert: #8A3F3F; /* 05 粉饼砖红 */
+      --alert-soft: rgba(138, 63, 63, 0.14);
+      --info: #4C949C; /* 01 莫兰迪青 */
+      --info-soft: rgba(111, 180, 188, 0.2);
+      --chart-line: #686BB0; /* 06 雾紫蓝 */
+      --chart-fill: rgba(111, 180, 188, 0.22);
+      --memo-bg: linear-gradient(135deg, rgba(255, 240, 222, 0.88), rgba(255, 230, 227, 0.72));
+      --sec-basic: #4C949C;    /* 01 青 */
+      --sec-persona: #9A6195;  /* 09 薰衣草紫 */
+      --sec-calendar: #787A50; /* 04 橄榄青 */
+      --sec-weakness: #8A3F3F; /* 05 砖红 */
+      --sec-ledger: #4E935B;   /* 08 嫩绿 */
+    }
+
+
+    /* Sidebar text tokens (defaults inherit from primary/secondary, overridden for dark-sidebar split themes) */
+    :root {
+      --sidebar-text: var(--text-primary);
+      --sidebar-secondary: var(--text-secondary);
+      --sidebar-muted: var(--text-muted);
+      --sidebar-hover: var(--bg-hover);
+      --sidebar-border: var(--border-subtle);
+    }
+
+    /* Shared foundation for HUOHOU 9 mineral tri-color + Klein/Tiffany split-tone themes */
+    [data-theme^="h0"], [data-theme="k01"] {
+      --bg-card: rgba(255, 255, 255, 0.84);
+      --bg-card-inner: rgba(255, 255, 255, 0.62);
+      --bg-hover: rgba(255, 255, 255, 0.52);
+      --border-subtle: rgba(30, 34, 42, 0.11);
+      --text-primary: #1F2429;
+      --text-secondary: #4E555E;
+      --text-muted: #707882;
+      --accent-text: #FFFFFF;
+      --card-blur: blur(12px);
+      --card-shadow: 0 3px 16px rgba(24, 28, 34, 0.05);
+      --sidebar-text: #F4F2EE;
+      --sidebar-secondary: rgba(244, 242, 238, 0.78);
+      --sidebar-muted: rgba(244, 242, 238, 0.56);
+      --sidebar-hover: rgba(255, 255, 255, 0.12);
+      --sidebar-border: rgba(255, 255, 255, 0.14);
+    }
+
+    /* H01 葡酒红 #67404B · 淡矿青 #7BACA4 · 珍珠米 #E2D8BF */
+    [data-theme="h01"] {
+      --bg-titlebar: #593640;
+      --bg-sidebar: #67404B;
+      --bg-canvas: linear-gradient(155deg, #ECE5D2 0%, #E2D8BF 100%);
+      --accent: #67404B;
+      --accent-soft: rgba(103, 64, 75, 0.13);
+      --accent-border: rgba(103, 64, 75, 0.36);
+      --positive: #4E8A81;
+      --positive-soft: rgba(123, 172, 164, 0.24);
+      --alert: #8A3F4B;
+      --alert-soft: rgba(138, 63, 75, 0.14);
+      --info: #4E8A81;
+      --info-soft: rgba(123, 172, 164, 0.24);
+      --chart-line: #67404B;
+      --chart-fill: rgba(123, 172, 164, 0.28);
+      --memo-bg: linear-gradient(135deg, rgba(226, 216, 191, 0.72), rgba(255, 255, 255, 0.85));
+      --sec-basic: #7BACA4; --sec-persona: #67404B; --sec-calendar: #7BACA4; --sec-weakness: #67404B; --sec-ledger: #4E8A81;
+    }
+
+    /* H02 赭陶橙 #AD613F · 深棕紫 #493741 · 月矿蓝 #91B4CD */
+    [data-theme="h02"] {
+      --bg-titlebar: #3E2E37;
+      --bg-sidebar: #493741;
+      --bg-canvas: linear-gradient(155deg, #E8EFF5 0%, #D3E1EC 100%);
+      --accent: #AD613F;
+      --accent-soft: rgba(173, 97, 63, 0.15);
+      --accent-border: rgba(173, 97, 63, 0.4);
+      --positive: #4D7F9C;
+      --positive-soft: rgba(145, 180, 205, 0.28);
+      --alert: #AD613F;
+      --alert-soft: rgba(173, 97, 63, 0.16);
+      --info: #4D7F9C;
+      --info-soft: rgba(145, 180, 205, 0.28);
+      --chart-line: #AD613F;
+      --chart-fill: rgba(145, 180, 205, 0.3);
+      --memo-bg: linear-gradient(135deg, rgba(173, 97, 63, 0.12), rgba(255, 255, 255, 0.86));
+      --sec-basic: #91B4CD; --sec-persona: #493741; --sec-calendar: #91B4CD; --sec-weakness: #AD613F; --sec-ledger: #4D7F9C;
+    }
+
+    /* H03 玄铁灰 #30363A · 缎石白 #D5D9D5 · 雾海青 #63918A */
+    [data-theme="h03"] {
+      --bg-titlebar: #272C30;
+      --bg-sidebar: #30363A;
+      --bg-canvas: linear-gradient(155deg, #E4E7E4 0%, #D5D9D5 100%);
+      --accent: #4E7C75;
+      --accent-soft: rgba(99, 145, 138, 0.18);
+      --accent-border: rgba(99, 145, 138, 0.45);
+      --positive: #4E7C75;
+      --positive-soft: rgba(99, 145, 138, 0.2);
+      --alert: #9A5B52;
+      --alert-soft: rgba(154, 91, 82, 0.14);
+      --info: #30363A;
+      --info-soft: rgba(48, 54, 58, 0.12);
+      --chart-line: #4E7C75;
+      --chart-fill: rgba(99, 145, 138, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(99, 145, 138, 0.14), rgba(255, 255, 255, 0.88));
+      --sec-basic: #30363A; --sec-persona: #63918A; --sec-calendar: #30363A; --sec-weakness: #9A5B52; --sec-ledger: #4E7C75;
+    }
+
+    /* H04 墨晶紫 #4D425C · 石英灰 #C7C3CC · 青烟蓝 #7D9B9C */
+    [data-theme="h04"] {
+      --bg-titlebar: #41374E;
+      --bg-sidebar: #4D425C;
+      --bg-canvas: linear-gradient(155deg, #DDDADF 0%, #C7C3CC 100%);
+      --accent: #4D425C;
+      --accent-soft: rgba(77, 66, 92, 0.15);
+      --accent-border: rgba(77, 66, 92, 0.4);
+      --positive: #537A7B;
+      --positive-soft: rgba(125, 155, 156, 0.24);
+      --alert: #8E5164;
+      --alert-soft: rgba(142, 81, 100, 0.15);
+      --info: #537A7B;
+      --info-soft: rgba(125, 155, 156, 0.24);
+      --chart-line: #4D425C;
+      --chart-fill: rgba(125, 155, 156, 0.26);
+      --memo-bg: linear-gradient(135deg, rgba(125, 155, 156, 0.18), rgba(255, 255, 255, 0.86));
+      --sec-basic: #7D9B9C; --sec-persona: #4D425C; --sec-calendar: #7D9B9C; --sec-weakness: #4D425C; --sec-ledger: #537A7B;
+    }
+
+    /* H05 赭茶米 #BBA688 · 青岩蓝 #4D6D76 · 胭脂棕 #854F5A */
+    [data-theme="h05"] {
+      --bg-titlebar: #405C64;
+      --bg-sidebar: #4D6D76;
+      --bg-canvas: linear-gradient(155deg, #DFD3BF 0%, #CEBEA4 100%);
+      --accent: #854F5A;
+      --accent-soft: rgba(133, 79, 90, 0.15);
+      --accent-border: rgba(133, 79, 90, 0.42);
+      --positive: #4D6D76;
+      --positive-soft: rgba(77, 109, 118, 0.16);
+      --alert: #854F5A;
+      --alert-soft: rgba(133, 79, 90, 0.16);
+      --info: #4D6D76;
+      --info-soft: rgba(77, 109, 118, 0.16);
+      --chart-line: #854F5A;
+      --chart-fill: rgba(77, 109, 118, 0.22);
+      --memo-bg: linear-gradient(135deg, rgba(187, 166, 136, 0.34), rgba(255, 255, 255, 0.85));
+      --sec-basic: #4D6D76; --sec-persona: #854F5A; --sec-calendar: #BBA688; --sec-weakness: #854F5A; --sec-ledger: #4D6D76;
+    }
+
+    /* H06 橄榄黑 #333A2E · 浅雾绿 #A7B4AA · 麦壳金 #B6A04F */
+    [data-theme="h06"] {
+      --bg-titlebar: #2A3026;
+      --bg-sidebar: #333A2E;
+      --bg-canvas: linear-gradient(155deg, #D5DDD6 0%, #BFCAC1 100%);
+      --accent: #9A8438;
+      --accent-soft: rgba(182, 160, 79, 0.22);
+      --accent-border: rgba(154, 132, 56, 0.48);
+      --positive: #3D5B3E;
+      --positive-soft: rgba(61, 91, 62, 0.16);
+      --alert: #9A6342;
+      --alert-soft: rgba(154, 99, 66, 0.16);
+      --info: #333A2E;
+      --info-soft: rgba(51, 58, 46, 0.13);
+      --chart-line: #9A8438;
+      --chart-fill: rgba(182, 160, 79, 0.26);
+      --memo-bg: linear-gradient(135deg, rgba(182, 160, 79, 0.22), rgba(255, 255, 255, 0.86));
+      --sec-basic: #333A2E; --sec-persona: #B6A04F; --sec-calendar: #333A2E; --sec-weakness: #9A6342; --sec-ledger: #3D5B3E;
+    }
+
+    /* H07 榛栗棕 #5A433B · 浅釉青 #A4C2BA · 矿釉蓝 #668B9E */
+    [data-theme="h07"] {
+      --bg-titlebar: #4B3831;
+      --bg-sidebar: #5A433B;
+      --bg-canvas: linear-gradient(155deg, #D7E6E2 0%, #BDD6CF 100%);
+      --accent: #4E7487;
+      --accent-soft: rgba(102, 139, 158, 0.2);
+      --accent-border: rgba(78, 116, 135, 0.45);
+      --positive: #4E7487;
+      --positive-soft: rgba(102, 139, 158, 0.2);
+      --alert: #8A5445;
+      --alert-soft: rgba(138, 84, 69, 0.15);
+      --info: #5A433B;
+      --info-soft: rgba(90, 67, 59, 0.14);
+      --chart-line: #4E7487;
+      --chart-fill: rgba(102, 139, 158, 0.25);
+      --memo-bg: linear-gradient(135deg, rgba(164, 194, 186, 0.35), rgba(255, 255, 255, 0.86));
+      --sec-basic: #668B9E; --sec-persona: #5A433B; --sec-calendar: #668B9E; --sec-weakness: #8A5445; --sec-ledger: #4E7487;
+    }
+
+    /* H08 烟墨蓝 #25384A · 冰砾银 #B6C1C8 · 淡鸢紫 #A393B4 */
+    [data-theme="h08"] {
+      --bg-titlebar: #1E2E3D;
+      --bg-sidebar: #25384A;
+      --bg-canvas: linear-gradient(155deg, #DFE5EA 0%, #C8D1D8 100%);
+      --accent: #7A698E;
+      --accent-soft: rgba(163, 147, 180, 0.24);
+      --accent-border: rgba(122, 105, 142, 0.45);
+      --positive: #396B6B;
+      --positive-soft: rgba(57, 107, 107, 0.15);
+      --alert: #96576A;
+      --alert-soft: rgba(150, 87, 106, 0.15);
+      --info: #25384A;
+      --info-soft: rgba(37, 56, 74, 0.13);
+      --chart-line: #25384A;
+      --chart-fill: rgba(163, 147, 180, 0.28);
+      --memo-bg: linear-gradient(135deg, rgba(163, 147, 180, 0.22), rgba(255, 255, 255, 0.88));
+      --sec-basic: #25384A; --sec-persona: #A393B4; --sec-calendar: #25384A; --sec-weakness: #96576A; --sec-ledger: #396B6B;
+    }
+
+    /* H09 杉影青 #0E5859 · 香桃褐 #B77A63 · 雾月灰 #E0E3DA */
+    [data-theme="h09"] {
+      --bg-titlebar: #0B494A;
+      --bg-sidebar: #0E5859;
+      --bg-canvas: linear-gradient(155deg, #EBEDE7 0%, #E0E3DA 100%);
+      --accent: #B77A63;
+      --accent-soft: rgba(183, 122, 99, 0.18);
+      --accent-border: rgba(183, 122, 99, 0.45);
+      --positive: #0E5859;
+      --positive-soft: rgba(14, 88, 89, 0.14);
+      --alert: #A45D49;
+      --alert-soft: rgba(164, 93, 73, 0.15);
+      --info: #0E5859;
+      --info-soft: rgba(14, 88, 89, 0.14);
+      --chart-line: #0E5859;
+      --chart-fill: rgba(183, 122, 99, 0.24);
+      --memo-bg: linear-gradient(135deg, rgba(183, 122, 99, 0.14), rgba(255, 255, 255, 0.88));
+      --sec-basic: #0E5859; --sec-persona: #B77A63; --sec-calendar: #0E5859; --sec-weakness: #A45D49; --sec-ledger: #0E5859;
+    }
+
+    /* K01 克莱因蓝 #002CB0 × 蒂芙尼蓝 #66D4C8 */
+    [data-theme="k01"] {
+      --bg-titlebar: #00238E;
+      --bg-sidebar: linear-gradient(180deg, #002CB0 0%, #0A46B8 68%, #1D7EA8 100%);
+      --bg-canvas: linear-gradient(145deg, #E8F3FF 0%, #ECFBF9 55%, #D8F5F1 100%);
+      --accent: #002CB0;
+      --accent-soft: rgba(0, 44, 176, 0.12);
+      --accent-border: rgba(0, 44, 176, 0.36);
+      --positive: #158F84;
+      --positive-soft: rgba(102, 212, 200, 0.28);
+      --alert: #C44569;
+      --alert-soft: rgba(196, 69, 105, 0.14);
+      --info: #002CB0;
+      --info-soft: rgba(0, 44, 176, 0.12);
+      --chart-line: #002CB0;
+      --chart-fill: rgba(102, 212, 200, 0.32);
+      --memo-bg: linear-gradient(135deg, rgba(102, 212, 200, 0.24), rgba(255, 255, 255, 0.9));
+      --sec-basic: #002CB0; --sec-persona: #2EB8AC; --sec-calendar: #002CB0; --sec-weakness: #C44569; --sec-ledger: #158F84;
+    }
+
+    /* Ensure dark titlebar & sidebar elements use crisp light text on split-tone themes */
+    [data-theme^="h0"] .titlebar, [data-theme="k01"] .titlebar {
+      color: var(--sidebar-text);
+      border-bottom-color: var(--sidebar-border);
+    }
+    [data-theme^="h0"] .titlebar .btn-ghost, [data-theme="k01"] .titlebar .btn-ghost,
+    [data-theme^="h0"] .titlebar .input-dark, [data-theme="k01"] .titlebar .input-dark {
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.2);
+      color: #F4F2EE;
+    }
+    [data-theme^="h0"] .titlebar .input-dark::placeholder, [data-theme="k01"] .titlebar .input-dark::placeholder {
+      color: rgba(244,242,238,0.65);
+    }
+    [data-theme^="h0"] .sidebar, [data-theme="k01"] .sidebar {
+      color: var(--sidebar-text);
+      border-right-color: var(--sidebar-border);
+    }
+    [data-theme^="h0"] .sidebar .nav-item, [data-theme="k01"] .sidebar .nav-item {
+      color: var(--sidebar-secondary);
+    }
+    [data-theme^="h0"] .sidebar .nav-item:hover, [data-theme="k01"] .sidebar .nav-item:hover,
+    [data-theme^="h0"] .sidebar .nav-item.active, [data-theme="k01"] .sidebar .nav-item.active {
+      background: var(--sidebar-hover);
+      color: #FFFFFF;
+    }
+    [data-theme^="h0"] .sidebar .border-t, [data-theme="k01"] .sidebar .border-t {
+      border-color: var(--sidebar-border) !important;
+    }
+
+
+    :root {
+      --ui-scale: 1;
+      --sidebar-width: 224px;
+    }
+    html {
+      font-size: calc(16px * var(--ui-scale));
+    }
+    .sidebar-resizer {
+      width: 5px;
+      cursor: col-resize;
+      background: transparent;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+      position: relative;
+      z-index: 20;
+    }
+    .sidebar-resizer:hover, .sidebar-resizer.dragging {
+      background: var(--accent-border);
+    }
+    @media (max-width: 820px) {
+      .sidebar-resizer { display: none; }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Inter', 'Microsoft YaHei UI', 'PingFang SC', system-ui, -apple-system, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      background: var(--bg-canvas);
+    }
+
+    .titlebar {
+      height: 48px;
+      background: var(--bg-titlebar);
+      backdrop-filter: var(--card-blur);
+      -webkit-backdrop-filter: var(--card-blur);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .workspace-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--bg-sidebar);
+      backdrop-filter: var(--card-blur);
+      -webkit-backdrop-filter: var(--card-blur);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow-y: auto;
+    }
+
+    .main-scroll {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 18px 24px 48px;
+      scroll-behavior: smooth;
+    }
+
+    .main-scroll::-webkit-scrollbar,
+    .sidebar::-webkit-scrollbar {
+      width: 8px;
+    }
+    .main-scroll::-webkit-scrollbar-track,
+    .sidebar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .main-scroll::-webkit-scrollbar-thumb,
+    .sidebar::-webkit-scrollbar-thumb {
+      background: rgba(120, 120, 130, 0.32);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .card-surface {
+      background: var(--bg-card);
+      backdrop-filter: var(--card-blur);
+      -webkit-backdrop-filter: var(--card-blur);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--card-shadow);
+      border-radius: 12px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .card-inner {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-left: 2.5px solid transparent;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .nav-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .nav-item.active {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 6px 13px;
+      font-size: 0.8125rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      background: var(--bg-card-inner);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background: var(--bg-hover);
+    }
+
+    .theme-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .theme-chip:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .theme-chip.active {
+      border-color: var(--accent);
+      color: var(--text-primary);
+      font-weight: 600;
+      background: var(--accent-soft);
+    }
+
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.65);
+      flex-shrink: 0;
+    }
+
+    .accordion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      cursor: pointer;
+      user-select: none;
+      gap: 12px;
+      transition: background 0.15s ease;
+      border-radius: 12px;
+    }
+    .accordion-header:hover {
+      background: rgba(128, 128, 140, 0.06);
+    }
+    .chevron {
+      width: 16px;
+      height: 16px;
+      color: var(--text-secondary);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+    }
+    .accordion-item.open .chevron {
+      transform: rotate(90deg);
+      color: var(--accent);
+    }
+    .accordion-body {
+      display: none;
+      padding: 0 16px 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .accordion-item.open .accordion-body {
+      display: block;
+      animation: fadeSlide 0.18s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .pill-positive { background: var(--positive-soft); color: var(--positive); }
+    .pill-alert { background: var(--alert-soft); color: var(--alert); }
+    .pill-info { background: var(--info-soft); color: var(--info); }
+    .pill-accent { background: var(--accent-soft); color: var(--accent); }
+    .pill-neutral { background: var(--bg-card-inner); color: var(--text-secondary); border: 1px solid var(--border-subtle); }
+
+    .input-dark {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.8125rem;
+      outline: none;
+      width: 100%;
+    }
+    .input-dark:focus {
+      border-color: var(--accent);
+    }
+
+    .memo-card {
+      border-color: var(--accent-border);
+      background: var(--memo-bg);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: var(--bg-card);
+      backdrop-filter: var(--card-blur);
+      border: 1px solid var(--accent-border);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+      z-index: 60;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 820px) {
+      .sidebar {
+        position: fixed;
+        top: 48px;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.mobile-open {
+        transform: translateX(0);
+      }
+      .main-scroll {
+        padding: 14px 14px 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Title Bar -->
+    <header class="titlebar">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="mobileMenuBtn" class="md:hidden btn-ghost px-2 py-1 text-xs" aria-label="切换菜单">☰</button>
+        <div class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold" style="background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);">TB</div>
+        <span class="font-semibold text-sm tracking-wide truncate">Tutoring Buddy</span>
+      </div>
+
+      <div class="flex-1 max-w-md hidden sm:flex items-center relative">
+        <input id="globalSearch" type="text" class="input-dark pl-8 pr-16 py-1.5 text-xs" placeholder="搜索学生、错题或筛选模块..." />
+        <span class="absolute left-2.5 text-xs" style="color: var(--text-muted);">🔍</span>
+        <span class="absolute right-2.5 text-[11px] px-1.5 py-0.5 rounded" style="background: var(--bg-hover); color: var(--text-muted);">Ctrl+K</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex items-center rounded-lg overflow-hidden" style="border: 1px solid var(--border-subtle);" title="调节界面与字体大小（快捷键 Ctrl + / - / 0）">
+          <button id="zoomOutBtn" class="btn-ghost border-0 rounded-none px-2 py-1 text-xs" aria-label="缩小界面">A-</button>
+          <button id="zoomResetBtn" class="btn-ghost border-0 rounded-none px-2 py-1 text-xs font-mono" style="border-left: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle);" title="点击重置为 100%">100%</button>
+          <button id="zoomInBtn" class="btn-ghost border-0 rounded-none px-2 py-1 text-xs" aria-label="放大界面">A+</button>
+        </div>
+        <button id="togglePaletteBarBtn" class="btn-ghost text-xs flex items-center gap-1.5 py-1">
+          <span>🎨</span>
+          <span id="currentThemeName">杉影香桃</span>
+        </button>
+        <button id="apiStatusBtn" class="btn-ghost text-xs hidden sm:flex items-center gap-1.5 py-1">
+          <span class="w-2 h-2 rounded-full" style="background: var(--positive);"></span>
+          <span id="apiStatusText">AI API 已连接</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace-body">
+      <!-- Left Sidebar -->
+      <aside id="sidebar" class="sidebar p-3 justify-between">
+        <div>
+          <nav class="space-y-1" id="mainNav">
+            <div class="nav-item" data-view="overview"><span>⊞</span><span>总控台</span></div>
+            <div class="nav-item active" data-view="students"><span>👤</span><span>学生档案</span></div>
+            <div class="nav-item" data-view="schedule"><span>📅</span><span>排课与课消</span></div>
+            <div class="nav-item" data-view="mistakes"><span>📑</span><span>错题与组卷</span></div>
+            <div class="nav-item" data-view="library"><span>📁</span><span>公共资料库</span></div>
+            <div class="nav-item" data-view="editor"><span>✎</span><span>备课编辑器</span></div>
+            <div class="nav-item" data-view="resume"><span>🪪</span><span>个人简历</span></div>
+          </nav>
+
+          <div class="my-4 border-t" style="border-color: var(--border-subtle);"></div>
+
+          <div class="px-2 mb-2 flex items-center justify-between">
+            <span class="text-xs font-medium" style="color: var(--text-muted);">快速切换学生</span>
+            <button id="addStudentBtn" class="text-xs hover:underline" style="color: var(--accent);">+ 新建</button>
+          </div>
+          <div id="studentList" class="space-y-1"></div>
+        </div>
+
+        <div class="pt-3 border-t" style="border-color: var(--border-subtle);">
+          <div class="nav-item" data-view="api"><span>⚙</span><span>API 设置</span></div>
+        </div>
+      </aside>
+      <div id="sidebarResizer" class="sidebar-resizer" title="左右拖动调节侧边栏宽度"></div>
+
+      <!-- Scrollable Right Workspace -->
+      <main id="mainContent" class="main-scroll"></main>
+    </div>
+  </div>
+
+  <!-- Modal for + 记录课时 -->
+  <div id="lessonModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(0,0,0,0.55);">
+    <div class="card-surface w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-base">记录本次课时</h3>
+        <button id="closeLessonModal" class="text-sm" style="color: var(--text-secondary);">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs mb-1" style="color: var(--text-secondary);">上课日期与时间</label>
+          <input id="newLessonDate" type="text" class="input-dark" value="2026-12-06 14:00" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs mb-1" style="color: var(--text-secondary);">课时数（小时）</label>
+            <input id="newLessonHours" type="number" step="0.5" class="input-dark" value="2.0" />
+          </div>
+          <div>
+            <label class="block text-xs mb-1" style="color: var(--text-secondary);">本节课时费（元）</label>
+            <input id="newLessonFee" type="number" class="input-dark" value="400" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs mb-1" style="color: var(--text-secondary);">授课章节 / 主题</label>
+          <input id="newLessonTopic" type="text" class="input-dark" placeholder="例如：导数含参分类讨论专题" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelLessonModal" class="btn-ghost">取消</button>
+        <button id="saveLessonBtn" class="btn-primary">保存并自动入账</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const THEME_GROUPS = [
+      {
+        label: '火候矿物三色 & 经典撞色（新增 10 套）',
+        items: [
+          { id: 'h09', name: '杉影香桃', pair: '#0E5859 · #B77A63 · #E0E3DA', grad: 'linear-gradient(135deg, #0E5859 0%, #B77A63 55%, #E0E3DA 100%)' },
+          { id: 'h01', name: '葡酒矿青', pair: '#67404B · #7BACA4 · #E2D8BF', grad: 'linear-gradient(135deg, #67404B 0%, #7BACA4 55%, #E2D8BF 100%)' },
+          { id: 'h02', name: '赭陶月蓝', pair: '#AD613F · #493741 · #91B4CD', grad: 'linear-gradient(135deg, #493741 0%, #AD613F 55%, #91B4CD 100%)' },
+          { id: 'h03', name: '玄铁雾海', pair: '#30363A · #D5D9D5 · #63918A', grad: 'linear-gradient(135deg, #30363A 0%, #63918A 55%, #D5D9D5 100%)' },
+          { id: 'h04', name: '墨晶青烟', pair: '#4D425C · #C7C3CC · #7D9B9C', grad: 'linear-gradient(135deg, #4D425C 0%, #7D9B9C 55%, #C7C3CC 100%)' },
+          { id: 'h05', name: '赭茶胭脂', pair: '#BBA688 · #4D6D76 · #854F5A', grad: 'linear-gradient(135deg, #4D6D76 0%, #854F5A 55%, #BBA688 100%)' },
+          { id: 'h06', name: '橄榄麦金', pair: '#333A2E · #A7B4AA · #B6A04F', grad: 'linear-gradient(135deg, #333A2E 0%, #B6A04F 55%, #A7B4AA 100%)' },
+          { id: 'h07', name: '榛栗矿釉', pair: '#5A433B · #A4C2BA · #668B9E', grad: 'linear-gradient(135deg, #5A433B 0%, #668B9E 55%, #A4C2BA 100%)' },
+          { id: 'h08', name: '烟墨淡鸢', pair: '#25384A · #B6C1C8 · #A393B4', grad: 'linear-gradient(135deg, #25384A 0%, #A393B4 55%, #B6C1C8 100%)' },
+          { id: 'k01', name: '克莱因×蒂芙尼', pair: '#002CB0 · #66D4C8', grad: 'linear-gradient(135deg, #002CB0 0%, #66D4C8 100%)' }
+        ]
+      },
+      {
+        label: '高级灰渐变（9+1 套）',
+        items: [
+          { id: 'morandi_mix', name: '✨ 综合融合版', pair: '01~09 全色系协同', grad: 'linear-gradient(135deg, #6FB4BC, #8379A8, #D17AAA, #7FBB8A)' },
+          { id: 'm01', name: '01 青米', pair: '#6FB4BC → #FFF0DE', grad: 'linear-gradient(135deg, #6FB4BC, #FFF0DE)' },
+          { id: 'm02', name: '02 米紫', pair: '#8379A8 → #FFE6E3', grad: 'linear-gradient(135deg, #8379A8, #FFE6E3)' },
+          { id: 'm03', name: '03 烟粉蓝', pair: '#D17AAA → #E3FDFF', grad: 'linear-gradient(135deg, #D17AAA, #E3FDFF)' },
+          { id: 'm04', name: '04 橄榄灰', pair: '#9F9E6D → #74769B', grad: 'linear-gradient(135deg, #9F9E6D, #74769B)' },
+          { id: 'm05', name: '05 砖红米', pair: '#8A3F3F → #FFF0DF', grad: 'linear-gradient(135deg, #8A3F3F, #FFF0DF)' },
+          { id: 'm06', name: '06 雾紫绿', pair: '#898CC7 → #E4F6DA', grad: 'linear-gradient(135deg, #898CC7, #E4F6DA)' },
+          { id: 'm07', name: '07 天灰紫', pair: '#87AEBE → #FCE5FF', grad: 'linear-gradient(135deg, #87AEBE, #FCE5FF)' },
+          { id: 'm08', name: '08 刚刚好绿', pair: '#7FBB8A → #FFE8DE', grad: 'linear-gradient(135deg, #7FBB8A, #FFE8DE)' },
+          { id: 'm09', name: '09 薰衣草', pair: '#BE87B9 → #E8E5FF', grad: 'linear-gradient(135deg, #BE87B9, #E8E5FF)' }
+        ]
+      },
+      {
+        label: '夜间深色',
+        items: [
+          { id: 'warm', name: '暖灯夜间风', pair: '#1C1B19 → #D4A359', grad: 'linear-gradient(135deg, #1C1B19, #D4A359)' },
+          { id: 'prism', name: '光学黑曜石', pair: '#09090B → #8B5CF6', grad: 'linear-gradient(135deg, #09090B, #8B5CF6)' }
+        ]
+      }
+    ];
+    const THEMES = THEME_GROUPS.flatMap(g => g.items);
+
+    const state = {
+      theme: 'h09',
+      showPaletteBar: true,
+      uiScale: 1.0,
+      activeView: 'students',
+      activeStudentId: 'S001',
+      searchQuery: '',
+      hideMoney: false,
+      editingPersona: false,
+      apiConfig: {
+        provider: 'DeepSeek / OpenAI 兼容',
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-chat',
+        apiKey: 'sk-••••••••••••••••'
+      },
+      openPanels: {
+        basic: true,
+        persona: true,
+        scores: false,
+        calendar: false,
+        weakness: false,
+        materials: false,
+        ledger: false,
+        memo: true
+      },
+      students: [
+        {
+          id: 'S001',
+          name: '张小明',
+          age: 17,
+          gender: '男',
+          grade: '高二',
+          electives: '物化生',
+          subject: '数学',
+          parentContact: '张先生 138-xxxx-8821',
+          address: '朝阳区望京西园三区 12号楼',
+          route: '地铁14号线 · 约35分钟',
+          studentPersona: '思维较敏捷，逻辑基础不错，但性格偏内敛、面对陌生压轴题容易畏难；计算过程习惯跳步，需要多用正向鼓励建立解题信心。',
+          parentPersona: '家长非常配合教学安排，虽然临近期末略微焦虑，但沟通顺畅；重视每周简短进度反馈，看重解题规范和错题落实。',
+          scores: [
+            { label: '9月月考', score: 109, full: 150 },
+            { label: '10月测验', score: 112, full: 150 },
+            { label: '期中考试', score: 115, full: 150 },
+            { label: '11月周测', score: 118, full: 150 }
+          ],
+          calendar: [
+            { date: '12-06 周六 14:00', chapter: '导数极值与含参分类讨论', hours: 2.0, status: '待上课' },
+            { date: '12-01 周一 19:00', chapter: '导数单调性专项突破', hours: 2.0, status: '已完成' },
+            { date: '11-28 周五 19:00', chapter: '圆锥曲线弦长与面积综合', hours: 2.0, status: '已完成' }
+          ],
+          weaknessFiles: ['期中数学试卷_已批改.pdf', '11月周测错题拍照.png', '导数周末作业.pdf'],
+          weaknessTags: ['导数含参分类讨论', '解析几何计算跳步', '审题漏看定义域'],
+          weaknessReport: '综合近期 3 份试卷与作业分析：基础题与中档题稳定率达 88%，主要失分集中在导数大题第二问（分类标准不完整）以及解析几何联立后的代数化简失误。建议未来 2 周集中训练“先写定义域 + 分步验算”模板。',
+          materials: [
+            { name: '导数单调性与极值专题讲义.pdf', type: '讲义', date: '2026-12-01' },
+            { name: '2026秋高二期中数学真题卷.pdf', type: '试卷', date: '2026-11-18' },
+            { name: '圆锥曲线二级结论速记卡.md', type: '笔记', date: '2026-11-12' }
+          ],
+          ledger: [
+            { date: '2026-12-01', type: 'income', category: '课时费', amount: 1600, note: '预付 8 课时（200元/h）' },
+            { date: '2026-11-15', type: 'income', category: '课时费', amount: 1600, note: '11月上半月课时结算' },
+            { date: '2026-11-28', type: 'expense', category: '交通费', amount: 48, note: '往返地铁与打车' },
+            { date: '2026-11-20', type: 'expense', category: '资料打印', amount: 72, note: '专题讲义与套卷装订' }
+          ],
+          memo: '下节课务必带上《导数含参专项》打印版；提醒他把上周红笔圈出的 3 道压轴错题独立重做一遍。'
+        },
+        {
+          id: 'S002',
+          name: '李小红',
+          age: 15,
+          gender: '女',
+          grade: '初三',
+          electives: '中考全科',
+          subject: '英语',
+          parentContact: '李女士 139-xxxx-4510',
+          address: '海淀区中关村南大街 8号院',
+          route: '公交332路 · 约22分钟',
+          studentPersona: '背诵记忆力强，词汇量超前，但阅读理解长难句拆分偏慢，完形填空容易受主观臆断影响。',
+          parentPersona: '妈妈自己有一定英语基础，希望每次课留明确背诵和精读任务，周末会监督打卡。',
+          scores: [
+            { label: '9月摸底', score: 86, full: 100 },
+            { label: '10月月考', score: 89, full: 100 },
+            { label: '期中考试', score: 91, full: 100 },
+            { label: '11月模拟', score: 94, full: 100 }
+          ],
+          calendar: [
+            { date: '12-07 周日 10:00', chapter: '中考阅读理解推断题专项', hours: 2.0, status: '待上课' },
+            { date: '11-30 周日 10:00', chapter: '定语从句与宾语从句辨析', hours: 2.0, status: '已完成' }
+          ],
+          weaknessFiles: ['初三期中英语卷.pdf', '完形填空错题集.png'],
+          weaknessTags: ['长难句主干提取', '完形上下文逻辑', '作文高级句型衔接'],
+          weaknessReport: '词汇与听力基本无扣分，提分空间集中在阅读 C/D 篇推断题及书面表达句式多样性。',
+          materials: [
+            { name: '中考英语高频长难句50例.pdf', type: '讲义', date: '2026-11-30' },
+            { name: '海淀初三期中真题解析.pdf', type: '试卷', date: '2026-11-16' }
+          ],
+          ledger: [
+            { date: '2026-11-24', type: 'income', category: '课时费', amount: 2400, note: '预付 12 课时' },
+            { date: '2026-11-24', type: 'expense', category: '资料打印', amount: 35, note: '精读材料打印' }
+          ],
+          memo: '周日上午上课前抽查 30 个高频熟词生义，带一套最新海淀一模阅读。'
+        },
+        {
+          id: 'S003',
+          name: '陈宇',
+          age: 16,
+          gender: '男',
+          grade: '高一',
+          electives: '物化技',
+          subject: '物理',
+          parentContact: '陈先生 136-xxxx-2209',
+          address: '西城区金融街丰汇园',
+          route: '地铁2号线 · 约40分钟',
+          studentPersona: '对物理实验和模型很感兴趣，课堂互动积极，但受力分析画图潦草，容易漏画摩擦力。',
+          parentPersona: '爸爸工作较忙，偏好月底一次性看图文总结和下月排课计划。',
+          scores: [
+            { label: '9月测验', score: 74, full: 100 },
+            { label: '10月月考', score: 79, full: 100 },
+            { label: '期中考试', score: 83, full: 100 }
+          ],
+          calendar: [
+            { date: '12-05 周五 19:30', chapter: '牛顿第二定律板块模型', hours: 2.0, status: '待上课' }
+          ],
+          weaknessFiles: ['牛顿定律单元测.pdf'],
+          weaknessTags: ['受力分析漏力', '传送带临界判断'],
+          weaknessReport: '运动学公式熟练，但在动力学多过程衔接和临界条件判定上需要建立标准画图步骤。',
+          materials: [
+            { name: '板块与传送带模型精讲.pdf', type: '讲义', date: '2026-11-29' }
+          ],
+          ledger: [
+            { date: '2026-11-10', type: 'income', category: '课时费', amount: 2000, note: '10 课时结算' },
+            { date: '2026-11-22', type: 'expense', category: '交通费', amount: 60, note: '晚间打车费' }
+          ],
+          memo: '强调尺规规范画受力图，避免凭空心算。'
+        }
+      ],
+      resume: {
+        name: '林老师（独立理科/英语家教）',
+        title: '5 年一对一中高考提分辅导 · 擅长构建个性化错题闭环',
+        education: '重点高校理工科硕士 · 持有高中学科教师资格证',
+        subjects: ['高中数学', '高中物理', '初中英语'],
+        highlights: [
+          '累计一对一授课 1,280+ 小时，所带高三学生数学平均提分 26 分',
+          '独创“错题归因 + 周期复盘”备课体系，注重解题思维可视化',
+          '高二张同学：3 个月内数学从 101 稳步提升至 118/150'
+        ]
+      }
+    };
+
+    let scoreChartInstance = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function getActiveStudent() {
+      return state.students.find(s => s.id === state.activeStudentId) || state.students[0];
+    }
+
+    function getCurrentThemeObj() {
+      return THEMES.find(t => t.id === state.theme) || THEMES[0];
+    }
+
+    function computeLedger(student) {
+      const income = student.ledger.filter(x => x.type === 'income').reduce((a, b) => a + b.amount, 0);
+      const expense = student.ledger.filter(x => x.type === 'expense').reduce((a, b) => a + b.amount, 0);
+      return { income, expense, net: income - expense };
+    }
+
+    function formatMoney(val) {
+      return state.hideMoney ? '¥****' : '¥' + val.toLocaleString('zh-CN');
+    }
+
+    function buildMiniSparkline(scores) {
+      if (!scores || scores.length < 2) return '';
+      const vals = scores.map(s => (s.score / s.full) * 100);
+      const min = Math.min(...vals) - 4;
+      const max = Math.max(...vals) + 4;
+      const w = 68, h = 20;
+      const pts = vals.map((v, i) => {
+        const x = (i / (vals.length - 1)) * (w - 4) + 2;
+        const y = h - ((v - min) / (max - min || 1)) * (h - 4) - 2;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="shrink-0">
+        <polyline fill="none" stroke="var(--chart-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      </svg>`;
+    }
+
+    function applyTheme(themeId) {
+      state.theme = themeId;
+      document.documentElement.setAttribute('data-theme', themeId);
+      const t = getCurrentThemeObj();
+      document.getElementById('currentThemeName').textContent = t.name;
+      renderMain();
+      showToast(`已切换皮肤：${t.name}（${t.pair}）`);
+    }
+
+    function renderPaletteBar() {
+      if (!state.showPaletteBar) return '';
+      const t = getCurrentThemeObj();
+      return `
+        <section class="card-surface p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-semibold">🎨 Tutoring Buddy 22 套专属皮肤库</span>
+              <span class="pill pill-accent">${t.name} · ${t.pair}</span>
+            </div>
+            <button id="hidePaletteBarBtn" class="text-xs hover:underline" style="color: var(--text-muted);">收起色卡栏</button>
+          </div>
+          <div class="space-y-2">
+            ${THEME_GROUPS.map(group => `
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-medium mr-1" style="color: var(--text-muted);">${group.label}：</span>
+                ${group.items.map(item => `
+                  <button class="theme-chip ${state.theme === item.id ? 'active' : ''}" data-pick-theme="${item.id}">
+                    <span class="swatch-dot" style="background: ${item.grad};"></span>
+                    <span>${item.name}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderStudentSidebar() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const list = document.getElementById('studentList');
+      const filtered = state.students.filter(s =>
+        !q || s.name.toLowerCase().includes(q) || s.subject.toLowerCase().includes(q) || s.grade.toLowerCase().includes(q)
+      );
+      list.innerHTML = filtered.map(s => `
+        <div class="nav-item ${state.activeView === 'students' && s.id === state.activeStudentId ? 'active' : ''}" data-student-id="${s.id}">
+          <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium shrink-0" style="background: var(--sidebar-hover); border: 1px solid var(--sidebar-border); color: var(--sidebar-text);">${s.name[0]}</span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-xs font-medium">${s.name}</div>
+            <div class="truncate text-[11px]" style="color: var(--text-muted);">${s.grade} · ${s.subject}</div>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-student-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          state.activeStudentId = el.dataset.studentId;
+          state.activeView = 'students';
+          state.editingPersona = false;
+          updateNavActive();
+          renderStudentSidebar();
+          renderMain();
+          document.getElementById('sidebar').classList.remove('mobile-open');
+        });
+      });
+    }
+
+    function updateNavActive() {
+      document.querySelectorAll('#mainNav .nav-item, [data-view="api"]').forEach(el => {
+        el.classList.toggle('active', el.dataset.view === state.activeView);
+      });
+    }
+
+    function renderChartIfOpen(student) {
+      if (scoreChartInstance) {
+        scoreChartInstance.destroy();
+        scoreChartInstance = null;
+      }
+      if (!state.openPanels.scores) return;
+      const canvas = document.getElementById('scoreChartCanvas');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const styles = getComputedStyle(document.documentElement);
+      const lineColor = styles.getPropertyValue('--chart-line').trim();
+      const fillColor = styles.getPropertyValue('--chart-fill').trim();
+      const textColor = styles.getPropertyValue('--text-secondary').trim();
+      const isDark = state.theme === 'warm' || state.theme === 'prism';
+
+      scoreChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: student.scores.map(x => x.label),
+          datasets: [{
+            label: '成绩得分',
+            data: student.scores.map(x => x.score),
+            borderColor: lineColor,
+            backgroundColor: fillColor,
+            fill: true,
+            tension: 0.32,
+            pointRadius: 4,
+            pointBackgroundColor: lineColor,
+            borderWidth: 2.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `得分：${ctx.parsed.y} / ${student.scores[ctx.dataIndex].full}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 12 } } },
+            y: {
+              grid: { color: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(30,34,42,0.08)' },
+              ticks: { color: textColor, font: { size: 11 } },
+              suggestedMin: Math.max(0, Math.min(...student.scores.map(x => x.score)) - 15),
+              suggestedMax: student.scores[0]?.full || 150
+            }
+          }
+        }
+      });
+    }
+
+    function chevronSVG() {
+      return `<svg class="chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5L12.5 10L7.5 15"/></svg>`;
+    }
+
+    function renderStudentWorkspace() {
+      const s = getActiveStudent();
+      const ledger = computeLedger(s);
+      const latest = s.scores[s.scores.length - 1];
+      const prev = s.scores.length > 1 ? s.scores[s.scores.length - 2] : latest;
+      const delta = latest ? (latest.score - prev.score) : 0;
+      const nextLesson = s.calendar.find(c => c.status === '待上课') || s.calendar[0];
+      const allOpen = Object.values(state.openPanels).every(Boolean);
+
+      return `
+        <div class="max-w-5xl mx-auto space-y-3.5">
+          ${renderPaletteBar()}
+
+          <!-- Student Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h1 class="text-xl font-semibold tracking-tight">${s.name} · ${s.grade}${s.subject}</h1>
+                <span class="pill pill-positive">在读</span>
+                <span class="text-xs" style="color: var(--text-muted);">编号 ${s.id}</span>
+              </div>
+              <p class="text-xs mt-1" style="color: var(--text-secondary);">上方可一键切换 01~09 单色主题与综合融合版；下方点击任意箭头即可展开详细图表</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="toggleAllBtn" class="btn-ghost">${allOpen ? '全部折叠' : '全部展开'}</button>
+              <button id="openLessonModalBtn" class="btn-primary">+ 记录课时</button>
+            </div>
+          </div>
+
+          <!-- 1. 学生基本信息 -->
+          <section class="card-surface accordion-item ${state.openPanels.basic ? 'open' : ''}" data-panel="basic" style="border-left: 3px solid var(--sec-basic);">
+            <div class="accordion-header" data-toggle="basic">
+              <div class="flex items-center gap-2.5">
+                <span>🪪</span>
+                <span class="font-medium text-sm">学生基本信息</span>
+                <span class="pill pill-neutral hidden sm:inline-flex">${s.age}岁 · ${s.gender} · ${s.electives}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="pill pill-info hidden md:inline-flex">🚇 ${s.route}</span>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div class="card-inner px-3 py-2 text-xs"><span style="color: var(--text-muted);">年龄与性别：</span><span class="font-medium">${s.age}岁 · ${s.gender}</span></div>
+                <div class="card-inner px-3 py-2 text-xs"><span style="color: var(--text-muted);">年级与选课：</span><span class="font-medium">${s.grade} · ${s.electives}</span></div>
+                <div class="card-inner px-3 py-2 text-xs"><span style="color: var(--text-muted);">辅导科目：</span><span class="font-medium">${s.subject}</span></div>
+                <div class="card-inner px-3 py-2 text-xs"><span style="color: var(--text-muted);">家长联系：</span><span class="font-medium">${s.parentContact}</span></div>
+              </div>
+              <div class="card-inner px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div><span style="color: var(--text-muted);">授课地址：</span><span class="font-medium">${s.address}</span></div>
+                <span class="pill pill-info">🚇 ${s.route}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. 印象与性格画像（严格上下堆叠） -->
+          <section class="card-surface accordion-item ${state.openPanels.persona ? 'open' : ''}" data-panel="persona" style="border-left: 3px solid var(--sec-persona);">
+            <div class="accordion-header" data-toggle="persona">
+              <div class="flex items-center gap-2.5">
+                <span>🧠</span>
+                <span class="font-medium text-sm">印象与性格画像</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="editPersonaBtn" class="btn-ghost py-1 px-2.5 text-xs">${state.editingPersona ? '保存编辑' : '✎ 手写编辑'}</button>
+                <button id="aiPersonaBtn" class="btn-primary py-1 px-2.5 text-xs">✨ AI 分析</button>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-2.5">
+              <div class="card-inner p-3.5">
+                <div class="text-xs font-semibold mb-1.5" style="color: var(--sec-persona);">学生性格与学习习惯</div>
+                ${state.editingPersona
+                  ? `<textarea id="studentPersonaInput" rows="2" class="input-dark text-xs leading-relaxed">${s.studentPersona}</textarea>`
+                  : `<p class="text-xs leading-relaxed" style="color: var(--text-primary);">${s.studentPersona}</p>`
+                }
+              </div>
+              <div class="card-inner p-3.5">
+                <div class="text-xs font-semibold mb-1.5" style="color: var(--info);">家长沟通印象与偏好</div>
+                ${state.editingPersona
+                  ? `<textarea id="parentPersonaInput" rows="2" class="input-dark text-xs leading-relaxed">${s.parentPersona}</textarea>`
+                  : `<p class="text-xs leading-relaxed" style="color: var(--text-primary);">${s.parentPersona}</p>`
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. 成绩折线图 -->
+          <section class="card-surface accordion-item ${state.openPanels.scores ? 'open' : ''}" data-panel="scores" style="border-left: 3px solid var(--chart-line);">
+            <div class="accordion-header" data-toggle="scores">
+              <div class="flex items-center gap-3 min-w-0">
+                <span>📈</span>
+                <span class="font-medium text-sm">成绩折线图</span>
+                ${buildMiniSparkline(s.scores)}
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="pill ${delta >= 0 ? 'pill-positive' : 'pill-alert'}">${delta >= 0 ? '+' : ''}${delta}分 · ${latest ? latest.score + '/' + latest.full : '--'}</span>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-4 space-y-3">
+              <div class="relative h-56 w-full">
+                <canvas id="scoreChartCanvas"></canvas>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-2 border-t" style="border-color: var(--border-subtle);">
+                <input id="newExamName" type="text" class="input-dark text-xs flex-1 min-w-[140px]" placeholder="考试名称（如：12月月考）" />
+                <input id="newExamScore" type="number" class="input-dark text-xs w-28" placeholder="得分" />
+                <button id="addScoreBtn" class="btn-primary text-xs py-1.5">+ 录入成绩</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. 授课日历 -->
+          <section class="card-surface accordion-item ${state.openPanels.calendar ? 'open' : ''}" data-panel="calendar" style="border-left: 3px solid var(--sec-calendar);">
+            <div class="accordion-header" data-toggle="calendar">
+              <div class="flex items-center gap-2.5">
+                <span>📅</span>
+                <span class="font-medium text-sm">授课日历</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="pill pill-neutral hidden sm:inline-flex">下次：${nextLesson ? nextLesson.date + ' · ' + nextLesson.chapter.slice(0, 8) : '暂无排课'}</span>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-2">
+              ${s.calendar.map((c, idx) => `
+                <div class="card-inner px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-3">
+                    <span class="font-mono font-medium" style="color: var(--sec-calendar);">${c.date}</span>
+                    <span class="font-medium">${c.chapter}</span>
+                    <span style="color: var(--text-muted);">${c.hours}h</span>
+                  </div>
+                  <button class="pill ${c.status === '已完成' ? 'pill-positive' : 'pill-accent'} cursor-pointer" data-toggle-lesson="${idx}">${c.status}</button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- 5. 学生薄弱分析 -->
+          <section class="card-surface accordion-item ${state.openPanels.weakness ? 'open' : ''}" data-panel="weakness" style="border-left: 3px solid var(--sec-weakness);">
+            <div class="accordion-header" data-toggle="weakness">
+              <div class="flex items-center gap-2.5">
+                <span>🎯</span>
+                <span class="font-medium text-sm">学生薄弱分析</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="pill pill-alert">${s.weaknessTags.length} 项待强化</span>
+                <span class="pill pill-neutral hidden sm:inline-flex">上传试卷 / AI报告</span>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  ${s.weaknessTags.map(t => `<span class="pill pill-alert">${t}</span>`).join('')}
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="btn-ghost text-xs py-1 cursor-pointer">
+                    📤 上传作业/试卷
+                    <input id="uploadExamInput" type="file" class="hidden" multiple />
+                  </label>
+                  <button id="aiWeaknessBtn" class="btn-primary text-xs py-1">✨ AI 生成分析报告</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${s.weaknessFiles.map(f => `<span class="pill pill-neutral">📄 ${f}</span>`).join('')}
+              </div>
+              <div>
+                <div class="text-xs mb-1.5" style="color: var(--text-secondary);">薄弱知识点与能力诊断（可直接修改或点击 AI 重新生成）</div>
+                <textarea id="weaknessReportInput" rows="3" class="input-dark text-xs leading-relaxed">${s.weaknessReport}</textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. 备课资料 -->
+          <section class="card-surface accordion-item ${state.openPanels.materials ? 'open' : ''}" data-panel="materials" style="border-left: 3px solid var(--info);">
+            <div class="accordion-header" data-toggle="materials">
+              <div class="flex items-center gap-2.5">
+                <span>📚</span>
+                <span class="font-medium text-sm">备课资料</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="pill pill-neutral">${s.materials.length} 份本地关联资料</span>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-2.5">
+              <div class="space-y-2">
+                ${s.materials.map(m => `
+                  <div class="card-inner px-3.5 py-2 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="pill pill-info">${m.type}</span>
+                      <span class="truncate font-medium">${m.name}</span>
+                    </div>
+                    <span class="shrink-0" style="color: var(--text-muted);">${m.date}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <label class="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 cursor-pointer">
+                + 添加本地备课文件（自动归档至 ${s.id}_${s.name}/）
+                <input id="uploadMaterialInput" type="file" class="hidden" multiple />
+              </label>
+            </div>
+          </section>
+
+          <!-- 7. 收支记账（参考蜜蜂记账） -->
+          <section class="card-surface accordion-item ${state.openPanels.ledger ? 'open' : ''}" data-panel="ledger" style="border-left: 3px solid var(--sec-ledger);">
+            <div class="accordion-header" data-toggle="ledger">
+              <div class="flex items-center gap-2.5">
+                <span>🐝</span>
+                <span class="font-medium text-sm">收支记账</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold" style="color: var(--positive);">净收益 ${formatMoney(ledger.net)}</span>
+                <button id="toggleMoneyPrivacy" class="btn-ghost py-0.5 px-2 text-xs" title="隐私遮罩">${state.hideMoney ? '👁' : '🙈'}</button>
+                ${chevronSVG()}
+              </div>
+            </div>
+            <div class="accordion-body pt-3.5 space-y-3">
+              <div class="grid grid-cols-3 gap-2.5">
+                <div class="card-inner p-3">
+                  <div class="text-[11px]" style="color: var(--text-muted);">累计课时收入</div>
+                  <div class="text-base font-semibold mt-0.5" style="color: var(--positive);">${formatMoney(ledger.income)}</div>
+                </div>
+                <div class="card-inner p-3">
+                  <div class="text-[11px]" style="color: var(--text-muted);">交通/资料支出</div>
+                  <div class="text-base font-semibold mt-0.5" style="color: var(--alert);">${formatMoney(ledger.expense)}</div>
+                </div>
+                <div class="card-inner p-3">
+                  <div class="text-[11px]" style="color: var(--text-muted);">该学生净收益</div>
+                  <div class="text-base font-semibold mt-0.5" style="color: var(--accent);">${formatMoney(ledger.net)}</div>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                ${s.ledger.map(item => `
+                  <div class="card-inner px-3 py-2 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <span class="pill ${item.type === 'income' ? 'pill-positive' : 'pill-alert'}">${item.category}</span>
+                      <span>${item.note}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span style="color: var(--text-muted);">${item.date}</span>
+                      <span class="font-semibold" style="color: ${item.type === 'income' ? 'var(--positive)' : 'var(--alert)'};">${item.type === 'income' ? '+' : '-'}${formatMoney(item.amount)}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex flex-wrap gap-2 pt-2 border-t" style="border-color: var(--border-subtle);">
+                <select id="ledgerType" class="input-dark text-xs w-24">
+                  <option value="income">收入</option>
+                  <option value="expense">支出</option>
+                </select>
+                <input id="ledgerNote" type="text" class="input-dark text-xs flex-1 min-w-[130px]" placeholder="备注（如：加课2h / 交通费）" />
+                <input id="ledgerAmount" type="number" class="input-dark text-xs w-28" placeholder="金额" />
+                <button id="addLedgerBtn" class="btn-primary text-xs py-1.5">+ 记一笔</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 8. 个人备注与提醒 -->
+          <section class="card-surface memo-card accordion-item ${state.openPanels.memo ? 'open' : ''}" data-panel="memo">
+            <div class="accordion-header" data-toggle="memo">
+              <div class="flex items-center gap-2.5">
+                <span>📌</span>
+                <span class="font-medium text-sm" style="color: var(--accent);">个人备注与提醒</span>
+              </div>
+              ${chevronSVG()}
+            </div>
+            <div class="accordion-body pt-3">
+              <textarea id="memoInput" rows="2" class="input-dark text-xs leading-relaxed" placeholder="记录注意事项、下次课需带的资料或沟通提醒...">${s.memo}</textarea>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderResumeView() {
+      const r = state.resume;
+      return `
+        <div class="max-w-4xl mx-auto space-y-4">
+          ${renderPaletteBar()}
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-xl font-semibold">个人家教简历</h1>
+              <p class="text-xs mt-1" style="color: var(--text-secondary);">随时维护你的授课资历与脱敏提分案例，方便发给新家长</p>
+            </div>
+            <button id="copyResumeBtn" class="btn-primary">📋 复制简历文本</button>
+          </div>
+          <div class="card-surface p-5 space-y-4">
+            <div>
+              <label class="block text-xs mb-1" style="color: var(--text-muted);">展示称呼</label>
+              <input id="resumeName" class="input-dark font-medium" value="${r.name}" />
+            </div>
+            <div>
+              <label class="block text-xs mb-1" style="color: var(--text-muted);">一句话核心标签</label>
+              <input id="resumeTitle" class="input-dark" value="${r.title}" />
+            </div>
+            <div>
+              <label class="block text-xs mb-1" style="color: var(--text-muted);">学历与资质</label>
+              <input id="resumeEdu" class="input-dark" value="${r.education}" />
+            </div>
+            <div>
+              <label class="block text-xs mb-1.5" style="color: var(--text-muted);">代表教学战绩与案例</label>
+              <div class="space-y-2">
+                ${r.highlights.map(h => `<div class="card-inner px-3.5 py-2.5 text-xs">✦ ${h}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderApiView() {
+      const c = state.apiConfig;
+      return `
+        <div class="max-w-3xl mx-auto space-y-4">
+          ${renderPaletteBar()}
+          <div>
+            <h1 class="text-xl font-semibold">大模型 API 设置</h1>
+            <p class="text-xs mt-1" style="color: var(--text-secondary);">采用 OpenAI 兼容协议，支持 DeepSeek、GPT、Gemini、通义千问、Kimi 等主流模型（密钥仅保存在本地）</p>
+          </div>
+          <div class="card-surface p-5 space-y-3.5">
+            <div>
+              <label class="block text-xs mb-1" style="color: var(--text-secondary);">预设服务商</label>
+              <select id="apiProvider" class="input-dark">
+                <option ${c.provider.includes('DeepSeek') ? 'selected' : ''}>DeepSeek / OpenAI 兼容</option>
+                <option ${c.provider.includes('Gemini') ? 'selected' : ''}>Google Gemini (OpenAI 兼容端点)</option>
+                <option ${c.provider.includes('Qwen') ? 'selected' : ''}>通义千问 Qwen</option>
+                <option ${c.provider.includes('Custom') ? 'selected' : ''}>自定义兼容接口</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs mb-1" style="color: var(--text-secondary);">Base URL</label>
+              <input id="apiBaseUrl" class="input-dark font-mono text-xs" value="${c.baseUrl}" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs mb-1" style="color: var(--text-secondary);">模型名称（Model）</label>
+                <input id="apiModel" class="input-dark font-mono text-xs" value="${c.model}" />
+              </div>
+              <div>
+                <label class="block text-xs mb-1" style="color: var(--text-secondary);">API Key</label>
+                <input id="apiKeyInput" type="password" class="input-dark font-mono text-xs" value="${c.apiKey}" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button id="saveApiBtn" class="btn-primary">保存本地配置</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSecondaryView(title, desc) {
+      const totalNet = state.students.reduce((acc, s) => acc + computeLedger(s).net, 0);
+      return `
+        <div class="max-w-4xl mx-auto space-y-4">
+          ${renderPaletteBar()}
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="text-xl font-semibold">${title}</h1>
+              <p class="text-xs mt-1" style="color: var(--text-secondary);">${desc}</p>
+            </div>
+            <button id="backToStudentBtn" class="btn-ghost">返回学生档案</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="card-surface p-4">
+              <div class="text-xs" style="color: var(--text-muted);">在读学生总数</div>
+              <div class="text-2xl font-semibold mt-1">${state.students.length} 人</div>
+            </div>
+            <div class="card-surface p-4">
+              <div class="text-xs" style="color: var(--text-muted);">累计净收益汇总</div>
+              <div class="text-2xl font-semibold mt-1" style="color: var(--positive);">${formatMoney(totalNet)}</div>
+            </div>
+            <div class="card-surface p-4">
+              <div class="text-xs" style="color: var(--text-muted);">当前接入模型</div>
+              <div class="text-base font-semibold mt-2 font-mono" style="color: var(--accent);">${state.apiConfig.model}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindPaletteEvents() {
+      document.querySelectorAll('[data-pick-theme]').forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.pickTheme));
+      });
+      document.getElementById('hidePaletteBarBtn')?.addEventListener('click', () => {
+        state.showPaletteBar = false;
+        renderMain();
+      });
+    }
+
+    function renderMain() {
+      const container = document.getElementById('mainContent');
+      if (state.activeView === 'students') {
+        container.innerHTML = renderStudentWorkspace();
+        bindPaletteEvents();
+        bindStudentWorkspaceEvents();
+        renderChartIfOpen(getActiveStudent());
+      } else if (state.activeView === 'resume') {
+        container.innerHTML = renderResumeView();
+        bindPaletteEvents();
+        document.getElementById('copyResumeBtn')?.addEventListener('click', () => {
+          const text = `${state.resume.name}\n${state.resume.title}\n${state.resume.education}\n${state.resume.highlights.join('\n')}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+          showToast('简历文本已复制到剪贴板');
+        });
+      } else if (state.activeView === 'api') {
+        container.innerHTML = renderApiView();
+        bindPaletteEvents();
+        document.getElementById('saveApiBtn')?.addEventListener('click', () => {
+          state.apiConfig.provider = document.getElementById('apiProvider').value;
+          state.apiConfig.baseUrl = document.getElementById('apiBaseUrl').value;
+          state.apiConfig.model = document.getElementById('apiModel').value;
+          state.apiConfig.apiKey = document.getElementById('apiKeyInput').value;
+          document.getElementById('apiStatusText').textContent = `AI · ${state.apiConfig.model}`;
+          showToast('API 配置已保存（原型演示态）');
+        });
+      } else {
+        const meta = {
+          overview: ['总控台', '全局在读学生、本周课表与收益概览'],
+          schedule: ['排课与课消', '跨学生统一排课日历与课时扣减管理'],
+          mistakes: ['错题与组卷', '跨学生高频错题筛选与一键导出 PDF 复习卷'],
+          library: ['公共资料库', '通用讲义、真题与内嵌 PDF 预览管理'],
+          editor: ['备课编辑器', '支持 Markdown、数学公式与截图粘贴的备课空间']
+        }[state.activeView] || ['工作台', ''];
+        container.innerHTML = renderSecondaryView(meta[0], meta[1]);
+        bindPaletteEvents();
+        document.getElementById('backToStudentBtn')?.addEventListener('click', () => {
+          state.activeView = 'students';
+          updateNavActive();
+          renderStudentSidebar();
+          renderMain();
+        });
+      }
+    }
+
+    function bindStudentWorkspaceEvents() {
+      const s = getActiveStudent();
+
+      document.querySelectorAll('[data-toggle]').forEach(header => {
+        header.addEventListener('click', (e) => {
+          if (e.target.closest('button') || e.target.closest('label')) return;
+          const key = header.dataset.toggle;
+          state.openPanels[key] = !state.openPanels[key];
+          renderMain();
+        });
+      });
+
+      document.getElementById('toggleAllBtn')?.addEventListener('click', () => {
+        const allOpen = Object.values(state.openPanels).every(Boolean);
+        Object.keys(state.openPanels).forEach(k => state.openPanels[k] = !allOpen);
+        renderMain();
+      });
+
+      document.getElementById('openLessonModalBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('lessonModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('editPersonaBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.editingPersona) {
+          s.studentPersona = document.getElementById('studentPersonaInput').value.trim() || s.studentPersona;
+          s.parentPersona = document.getElementById('parentPersonaInput').value.trim() || s.parentPersona;
+          state.editingPersona = false;
+          showToast('印象与性格画像已保存');
+        } else {
+          state.openPanels.persona = true;
+          state.editingPersona = true;
+        }
+        renderMain();
+      });
+
+      document.getElementById('aiPersonaBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.openPanels.persona = true;
+        s.studentPersona = `[AI 基于近4次课堂总结] ${s.name}理解速度较快，近期得分呈稳步上升趋势；核心瓶颈在于细节规范与复杂题分步拆解，建议课堂保持“先独立思考3分钟再点拨”的节奏。`;
+        showToast(`已通过 ${state.apiConfig.model} 刷新性格画像（演示）`);
+        renderMain();
+      });
+
+      document.getElementById('addScoreBtn')?.addEventListener('click', () => {
+        const name = document.getElementById('newExamName').value.trim();
+        const val = parseFloat(document.getElementById('newExamScore').value);
+        if (!name || isNaN(val)) {
+          showToast('请填写考试名称和有效分数');
+          return;
+        }
+        s.scores.push({ label: name, score: val, full: s.scores[0]?.full || 150 });
+        showToast(`已录入「${name}」成绩：${val}`);
+        renderMain();
+      });
+
+      document.querySelectorAll('[data-toggle-lesson]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = s.calendar[Number(btn.dataset.toggleLesson)];
+          item.status = item.status === '已完成' ? '待上课' : '已完成';
+          renderMain();
+        });
+      });
+
+      document.getElementById('uploadExamInput')?.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        files.forEach(f => s.weaknessFiles.unshift(f.name));
+        showToast(`已添加 ${files.length} 份作业/试卷用于薄弱分析`);
+        renderMain();
+      });
+
+      document.getElementById('aiWeaknessBtn')?.addEventListener('click', () => {
+        s.weaknessReport = `[AI 诊断报告 · ${state.apiConfig.model}] 结合已上传的 ${s.weaknessFiles.length} 份资料，${s.name}目前最需优先补强「${s.weaknessTags.join('、')}」。建议下节课前 20 分钟用同类变式题复测，并整理 3 道母题模板。`;
+        showToast('已生成新的 AI 薄弱分析报告（演示）');
+        renderMain();
+      });
+
+      document.getElementById('weaknessReportInput')?.addEventListener('input', (e) => {
+        s.weaknessReport = e.target.value;
+      });
+
+      document.getElementById('uploadMaterialInput')?.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        files.forEach(f => s.materials.unshift({ name: f.name, type: '资料', date: '2026-12-02' }));
+        showToast(`已归档 ${files.length} 份备课资料`);
+        renderMain();
+      });
+
+      document.getElementById('toggleMoneyPrivacy')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.hideMoney = !state.hideMoney;
+        renderMain();
+      });
+
+      document.getElementById('addLedgerBtn')?.addEventListener('click', () => {
+        const type = document.getElementById('ledgerType').value;
+        const note = document.getElementById('ledgerNote').value.trim();
+        const amount = parseFloat(document.getElementById('ledgerAmount').value);
+        if (!note || isNaN(amount) || amount <= 0) {
+          showToast('请填写备注和有效金额');
+          return;
+        }
+        s.ledger.unshift({
+          date: '2026-12-02',
+          type,
+          category: type === 'income' ? '课时费' : '日常支出',
+          amount,
+          note
+        });
+        showToast('已记入该学生账本');
+        renderMain();
+      });
+
+      document.getElementById('memoInput')?.addEventListener('input', (e) => {
+        s.memo = e.target.value;
+      });
+    }
+
+    // Top bar palette toggle
+    document.getElementById('togglePaletteBarBtn').addEventListener('click', () => {
+      state.showPaletteBar = !state.showPaletteBar;
+      renderMain();
+    });
+
+    // Global nav
+    document.querySelectorAll('#mainNav .nav-item, [data-view="api"]').forEach(el => {
+      el.addEventListener('click', () => {
+        state.activeView = el.dataset.view;
+        updateNavActive();
+        renderStudentSidebar();
+        renderMain();
+        document.getElementById('sidebar').classList.remove('mobile-open');
+      });
+    });
+
+    document.getElementById('apiStatusBtn').addEventListener('click', () => {
+      state.activeView = 'api';
+      updateNavActive();
+      renderStudentSidebar();
+      renderMain();
+    });
+
+    document.getElementById('globalSearch').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderStudentSidebar();
+    });
+
+    document.getElementById('addStudentBtn').addEventListener('click', () => {
+      const num = state.students.length + 1;
+      const id = 'S00' + num;
+      state.students.push({
+        id,
+        name: `新学生 ${num}`,
+        age: 16,
+        gender: '男',
+        grade: '高一',
+        electives: '物化生',
+        subject: '数学',
+        parentContact: '待填写',
+        address: '待填写授课地址',
+        route: '待规划路线',
+        studentPersona: '点击右上角“手写编辑”录入学生性格与学习习惯。',
+        parentPersona: '点击右上角“手写编辑”录入家长沟通印象。',
+        scores: [{ label: '摸底测', score: 100, full: 150 }],
+        calendar: [{ date: '待排课', chapter: '首次摸底与规划', hours: 2.0, status: '待上课' }],
+        weaknessFiles: [],
+        weaknessTags: ['待诊断'],
+        weaknessReport: '上传首次摸底卷后，可手动记录或点击 AI 生成分析报告。',
+        materials: [],
+        ledger: [],
+        memo: '首次上课注意了解学生近期作业负担。'
+      });
+      state.activeStudentId = id;
+      state.activeView = 'students';
+      updateNavActive();
+      renderStudentSidebar();
+      renderMain();
+      showToast(`已新建学生档案 ${id}`);
+    });
+
+    function closeLessonModal() {
+      const modal = document.getElementById('lessonModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    document.getElementById('closeLessonModal').addEventListener('click', closeLessonModal);
+    document.getElementById('cancelLessonModal').addEventListener('click', closeLessonModal);
+    document.getElementById('saveLessonBtn').addEventListener('click', () => {
+      const s = getActiveStudent();
+      const date = document.getElementById('newLessonDate').value.trim() || '2026-12-06';
+      const hours = parseFloat(document.getElementById('newLessonHours').value) || 2.0;
+      const fee = parseFloat(document.getElementById('newLessonFee').value) || 0;
+      const topic = document.getElementById('newLessonTopic').value.trim() || '常规专题辅导';
+      s.calendar.unshift({ date, chapter: topic, hours, status: '已完成' });
+      if (fee > 0) {
+        s.ledger.unshift({ date: date.slice(0, 10), type: 'income', category: '课时费', amount: fee, note: `${topic}（${hours}h）` });
+      }
+      closeLessonModal();
+      showToast('已记录本次课时并同步入账');
+      renderMain();
+    });
+
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('mobile-open');
+    });
+
+
+    // UI Scale controls (85% - 125%)
+    function applyUiScale(nextScale) {
+      const clamped = Math.round(Math.min(1.25, Math.max(0.85, nextScale)) * 100) / 100;
+      state.uiScale = clamped;
+      document.documentElement.style.setProperty('--ui-scale', String(clamped));
+      document.getElementById('zoomResetBtn').textContent = Math.round(clamped * 100) + '%';
+      renderChartIfOpen(getActiveStudent());
+      showToast(`界面缩放：${Math.round(clamped * 100)}%`);
+    }
+
+    document.getElementById('zoomOutBtn').addEventListener('click', () => applyUiScale(state.uiScale - 0.05));
+    document.getElementById('zoomInBtn').addEventListener('click', () => applyUiScale(state.uiScale + 0.05));
+    document.getElementById('zoomResetBtn').addEventListener('click', () => applyUiScale(1.0));
+
+    // Draggable sidebar width resizer (170px - 340px)
+    (function initSidebarResize() {
+      const resizer = document.getElementById('sidebarResizer');
+      if (!resizer) return;
+      let dragging = false;
+      resizer.addEventListener('mousedown', (e) => {
+        dragging = true;
+        resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.min(340, Math.max(170, e.clientX));
+        document.documentElement.style.setProperty('--sidebar-width', w + 'px');
+      });
+      document.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+      });
+    })();
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearch')?.focus();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        applyUiScale(state.uiScale + 0.05);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+        e.preventDefault();
+        applyUiScale(state.uiScale - 0.05);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+        e.preventDefault();
+        applyUiScale(1.0);
+      }
+    });
+
+    renderStudentSidebar();
+    renderMain();
+  </script>
+</body>
+</html>

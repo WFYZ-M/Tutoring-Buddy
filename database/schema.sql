@@ -1,0 +1,109 @@
+PRAGMA foreign_keys = ON;
+
+-- 1. 学生主表（含地址、路线耗时、性格与家长印象、个人备注）
+CREATE TABLE IF NOT EXISTS students (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_code    TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL,
+    age             INTEGER,
+    gender          TEXT,
+    grade           TEXT,
+    electives       TEXT,
+    subject         TEXT,
+    parent_contact  TEXT,
+    address         TEXT,
+    commute_route   TEXT,
+    student_persona TEXT,
+    parent_persona  TEXT,
+    personal_memo   TEXT,
+    hourly_rate     REAL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'active',
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 2. 授课日历与课时记录表
+CREATE TABLE IF NOT EXISTS lessons (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    lesson_datetime TEXT NOT NULL,
+    duration_hours  REAL NOT NULL DEFAULT 2.0,
+    chapter         TEXT NOT NULL,
+    homework_status TEXT DEFAULT 'completed',
+    status          TEXT NOT NULL DEFAULT 'scheduled', -- scheduled / completed / canceled
+    summary         TEXT,
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 3. 测验与成绩折线图数据表
+CREATE TABLE IF NOT EXISTS assessments (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    exam_date       TEXT NOT NULL,
+    exam_name       TEXT NOT NULL,
+    subject         TEXT NOT NULL,
+    score           REAL NOT NULL,
+    full_score      REAL NOT NULL DEFAULT 150.0,
+    weak_points     TEXT,
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 4. 资料、错题与薄弱分析附件索引表（仅存相对路径）
+CREATE TABLE IF NOT EXISTS materials (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    lesson_id       INTEGER REFERENCES lessons(id) ON DELETE SET NULL,
+    title           TEXT NOT NULL,
+    category        TEXT NOT NULL, -- handout / exam / homework / mistake / weakness_source
+    relative_path   TEXT NOT NULL,
+    note            TEXT,
+    mastery_status  TEXT DEFAULT 'unmastered',
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 5. 学生薄弱分析报告表（支持手写或 AI 生成版本留痕）
+CREATE TABLE IF NOT EXISTS weakness_reports (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    source_type     TEXT NOT NULL DEFAULT 'manual', -- manual / ai
+    model_used      TEXT,
+    tags_json       TEXT, -- JSON array of weak knowledge points
+    content         TEXT NOT NULL,
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 6. 学生收支记账表（参考蜜蜂记账）
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    lesson_id       INTEGER REFERENCES lessons(id) ON DELETE SET NULL,
+    entry_date      TEXT NOT NULL,
+    entry_type      TEXT NOT NULL CHECK (entry_type IN ('income', 'expense')),
+    category        TEXT NOT NULL, -- 课时费 / 交通费 / 资料打印 等
+    amount          REAL NOT NULL,
+    note            TEXT,
+    attachment_path TEXT,
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 7. 老师个人简历表
+CREATE TABLE IF NOT EXISTS tutor_resume (
+    id              INTEGER PRIMARY KEY CHECK (id = 1),
+    display_name    TEXT,
+    tagline         TEXT,
+    education       TEXT,
+    subjects_json   TEXT,
+    highlights_json TEXT,
+    updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 8. 多大模型 API 预设配置表（OpenAI 兼容协议）
+CREATE TABLE IF NOT EXISTS api_profiles (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT NOT NULL,
+    base_url        TEXT NOT NULL,
+    model_name      TEXT NOT NULL,
+    api_key         TEXT NOT NULL,
+    is_active       INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);
