@@ -50,6 +50,13 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
+  mainWindow.once('ready-to-show', () => {
+    if (!isSmoke) {
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  })
+
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {

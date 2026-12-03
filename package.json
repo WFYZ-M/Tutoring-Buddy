@@ -13,7 +13,7 @@
     "test": "tsx --test tests/*.test.ts",
     "smoke": "electron-vite build && node scripts/run-smoke.cjs",
     "pack:win": "electron-vite build && electron-builder --win --dir",
-    "dist:win": "electron-vite build && electron-builder --win"
+    "dist:win": "node scripts/build-win.cjs"
   },
   "dependencies": {
     "chart.js": "^4.4.8",
@@ -52,6 +52,7 @@
       }
     ],
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         "portable",
         "dir"
