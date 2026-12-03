@@ -17,6 +17,8 @@ import type {
   MaterialCategory,
   MaterialWithStudent,
   PrepNoteItem,
+  QuadrantId,
+  QuickNote,
   SaveApiProfileInput,
   SaveResumeInput,
   SaveWeaknessReportInput,
@@ -29,11 +31,26 @@ import type {
 } from '@shared/types'
 import { ensureStudentDir, getStudentFolderRelative } from './paths'
 
+const VALID_QUADRANTS: QuadrantId[] = ['profile', 'teaching', 'finance', 'reminders']
+
+function normalizeSlotOrder(raw: unknown): QuadrantId[] {
+  if (!Array.isArray(raw)) return [...VALID_QUADRANTS]
+  const filtered = raw.filter((x): x is QuadrantId => VALID_QUADRANTS.includes(x as QuadrantId))
+  const unique = Array.from(new Set(filtered))
+  for (const q of VALID_QUADRANTS) {
+    if (!unique.includes(q)) unique.push(q)
+  }
+  return unique.slice(0, 4)
+}
+
 const DEFAULT_SETTINGS: UiSettings = {
   theme: 'h09',
   uiScale: 1.0,
-  sidebarWidth: 224,
-  showPaletteBar: true,
+  sidebarWidth: 208,
+  sidebarCollapsed: false,
+  locale: 'zh',
+  slotOrder: ['profile', 'teaching', 'finance', 'reminders'],
+  showPaletteBar: false,
   hideMoney: false,
   activeStudentId: null
 }
@@ -96,7 +113,32 @@ export class TutorDatabase {
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS student_quick_notes (
+        id         TEXT PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        tag        TEXT NOT NULL DEFAULT '随想',
+        content    TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_quick_notes_student_time
+        ON student_quick_notes (student_id, created_at DESC);
     `)
+
+    // Non-destructive column migrations for existing tutor.db files
+    const cols = new Set(
+      (this.db.prepare('PRAGMA table_info(students)').all() as Array<{ name: string }>).map(
+        (c) => c.name
+      )
+    )
+    if (!cols.has('teaching_mode')) {
+      this.db.exec("ALTER TABLE students ADD COLUMN teaching_mode TEXT NOT NULL DEFAULT 'offline'")
+    }
+    if (!cols.has('online_platform')) {
+      this.db.exec("ALTER TABLE students ADD COLUMN online_platform TEXT DEFAULT ''")
+    }
+    if (!cols.has('reminders_json')) {
+      this.db.exec("ALTER TABLE students ADD COLUMN reminders_json TEXT DEFAULT '[]'")
+    }
   }
 
   private getSettingRaw(key: string): string | null {
@@ -121,12 +163,15 @@ export class TutorDatabase {
     try {
       const parsed = JSON.parse(raw) as Partial<UiSettings>
       const clampedScale = Math.round(Math.min(1.25, Math.max(0.85, Number(parsed.uiScale ?? 1))) * 100) / 100
-      const clampedWidth = Math.round(Math.min(340, Math.max(170, Number(parsed.sidebarWidth ?? 224))))
+      const clampedWidth = Math.round(Math.min(340, Math.max(170, Number(parsed.sidebarWidth ?? 208))))
       return {
         theme: parsed.theme || DEFAULT_SETTINGS.theme,
         uiScale: Number.isFinite(clampedScale) ? clampedScale : 1.0,
-        sidebarWidth: Number.isFinite(clampedWidth) ? clampedWidth : 224,
-        showPaletteBar: parsed.showPaletteBar ?? true,
+        sidebarWidth: Number.isFinite(clampedWidth) ? clampedWidth : 208,
+        sidebarCollapsed: Boolean(parsed.sidebarCollapsed ?? false),
+        locale: parsed.locale === 'en' ? 'en' : 'zh',
+        slotOrder: normalizeSlotOrder(parsed.slotOrder),
+        showPaletteBar: parsed.showPaletteBar ?? false,
         hideMoney: parsed.hideMoney ?? false,
         activeStudentId: parsed.activeStudentId ?? null
       }
@@ -142,6 +187,7 @@ export class TutorDatabase {
     }
     next.uiScale = Math.round(Math.min(1.25, Math.max(0.85, Number(next.uiScale))) * 100) / 100
     next.sidebarWidth = Math.round(Math.min(340, Math.max(170, Number(next.sidebarWidth))))
+    next.slotOrder = normalizeSlotOrder(next.slotOrder)
     this.setSettingRaw('ui_settings', JSON.stringify(next))
     return next
   }
@@ -176,9 +222,9 @@ export class TutorDatabase {
       .prepare(
         `INSERT INTO students (
           student_code, name, age, gender, grade, electives, subject,
-          parent_contact, address, commute_route, student_persona, parent_persona,
-          personal_memo, hourly_rate, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`
+          parent_contact, address, commute_route, teaching_mode, online_platform,
+          student_persona, parent_persona, personal_memo, reminders_json, hourly_rate, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`
       )
       .run(
         code,
@@ -186,14 +232,17 @@ export class TutorDatabase {
         input.age ?? 16,
         input.gender ?? '男',
         input.grade ?? '高一',
-        input.electives ?? '物化生',
+        input.electives ?? '',
         input.subject ?? '数学',
         input.parent_contact ?? '待填写',
-        input.address ?? '待填写授课地址',
-        input.commute_route ?? '待规划路线',
+        input.address ?? '',
+        input.commute_route ?? '',
+        input.teaching_mode ?? 'offline',
+        input.online_platform ?? '',
         input.student_persona ?? '点击右上角“手写编辑”录入学生性格与学习习惯。',
         input.parent_persona ?? '点击右上角“手写编辑”录入家长沟通印象。',
         input.personal_memo ?? '首次上课注意了解学生近期作业负担。',
+        input.reminders_json ?? '[]',
         input.hourly_rate ?? 200
       )
 
@@ -216,8 +265,9 @@ export class TutorDatabase {
         `UPDATE students SET
           student_code = ?, name = ?, age = ?, gender = ?, grade = ?,
           electives = ?, subject = ?, parent_contact = ?, address = ?,
-          commute_route = ?, student_persona = ?, parent_persona = ?,
-          personal_memo = ?, hourly_rate = ?, status = ?,
+          commute_route = ?, teaching_mode = ?, online_platform = ?,
+          student_persona = ?, parent_persona = ?,
+          personal_memo = ?, reminders_json = ?, hourly_rate = ?, status = ?,
           updated_at = datetime('now', 'localtime')
         WHERE id = ?`
       )
@@ -232,9 +282,12 @@ export class TutorDatabase {
         merged.parent_contact,
         merged.address,
         merged.commute_route,
+        merged.teaching_mode || 'offline',
+        merged.online_platform || '',
         merged.student_persona,
         merged.parent_persona,
         merged.personal_memo,
+        merged.reminders_json || '[]',
         merged.hourly_rate,
         merged.status,
         studentId
@@ -291,6 +344,7 @@ export class TutorDatabase {
       .all(studentId) as unknown as LedgerEntry[]
 
     const ledgerSummary = this.computeLedgerSummary(ledgerEntries)
+    const quickNotes = this.listQuickNotes(studentId)
 
     return {
       student,
@@ -300,7 +354,8 @@ export class TutorDatabase {
       weaknessReports,
       latestWeakness: weaknessReports[0] ?? null,
       ledgerEntries,
-      ledgerSummary
+      ledgerSummary,
+      quickNotes
     }
   }
 
@@ -737,6 +792,30 @@ export class TutorDatabase {
     this.setSettingRaw('prep_notes', JSON.stringify(next))
   }
 
+  public listQuickNotes(studentId: number): QuickNote[] {
+    return this.db
+      .prepare(
+        'SELECT * FROM student_quick_notes WHERE student_id = ? ORDER BY created_at DESC, rowid DESC'
+      )
+      .all(studentId) as unknown as QuickNote[]
+  }
+
+  public createQuickNote(input: { student_id: number; tag?: string; content: string }): QuickNote {
+    const id = `qn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    const tag = input.tag?.trim() || '随想'
+    const content = input.content.trim()
+    this.db
+      .prepare('INSERT INTO student_quick_notes (id, student_id, tag, content) VALUES (?, ?, ?, ?)')
+      .run(id, input.student_id, tag, content)
+    return this.db
+      .prepare('SELECT * FROM student_quick_notes WHERE id = ?')
+      .get(id) as unknown as QuickNote
+  }
+
+  public deleteQuickNote(noteId: string): void {
+    this.db.prepare('DELETE FROM student_quick_notes WHERE id = ?').run(noteId)
+  }
+
   private seedIfFirstLaunch(): void {
     if (this.getSettingRaw('seeded_v1') === '1') return
     const countRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM students').get() as { cnt: number }
@@ -813,14 +892,14 @@ export class TutorDatabase {
       { entry_date: '2026-11-20', entry_type: 'expense' as const, category: '资料打印', amount: 72, note: '专题讲义与套卷装订' }
     ].forEach((le) => this.createLedgerEntry({ student_id: s1, ...le }))
 
-    // Seed Student 2: 李小红
+    // Seed Student 2: 李小红 (初中生，无高中选科)
     const s2 = this.createStudent({
       student_code: 'S002',
       name: '李小红',
       age: 15,
       gender: '女',
       grade: '初三',
-      electives: '中考全科',
+      electives: '',
       subject: '英语',
       parent_contact: '李女士 139-xxxx-4510',
       address: '海淀区中关村南大街 8号院',
@@ -955,6 +1034,17 @@ export class TutorDatabase {
       studentId: s1,
       content:
         '# 导数极值与含参分类讨论（2h）\n\n## 1. 课前 15min 错题复测\n- 检查上周期中卷第 18 题定义域书写规范\n\n## 2. 核心例题拆解\n- 一次型导函数零点存在性讨论\n- 二次型导函数因式分解与根的大小比较\n'
+    })
+
+    this.createQuickNote({
+      student_id: s1,
+      tag: '课堂灵感',
+      content: '今天试着用图像法讲含参零点个数，他比纯代数求导更容易理解，下次继续沿用。'
+    })
+    this.createQuickNote({
+      student_id: s1,
+      tag: '家长反馈',
+      content: '张先生微信反馈这周学校小测前 10 题全对，信心明显上来了。'
     })
 
     this.updateSettings({ activeStudentId: s1 })

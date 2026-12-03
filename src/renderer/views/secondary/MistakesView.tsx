@@ -33,7 +33,7 @@ function toBase64Utf8(text: string): string {
 }
 
 export function MistakesView(): React.ReactElement {
-  const { students, searchQuery, refreshActiveStudent, showToast } = useTutor()
+  const { t, students, searchQuery, refreshActiveStudent, showToast } = useTutor()
   const [items, setItems] = useState<MaterialWithStudent[]>([])
   const [loading, setLoading] = useState(true)
   const [studentFilter, setStudentFilter] = useState<number | 'all'>('all')
@@ -236,12 +236,22 @@ export function MistakesView(): React.ReactElement {
     }
   }
 
+  const masteryText = (s: MasteryStatus): string =>
+    s === 'unmastered'
+      ? t('待攻克', 'Unmastered')
+      : s === 'reviewing'
+        ? t('巩固中', 'Reviewing')
+        : t('已掌握', 'Mastered')
+
+  const categoryText = (c: string): string =>
+    c === 'mistake' ? t('错题', 'Mistake') : c === 'exam' ? t('试卷', 'Exam') : t('薄弱来源', 'Weakness')
+
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">错题与组卷</h1>
+        <h1 className="text-xl font-semibold">{t('错题与组卷', 'Mistakes & Test Builder')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-          跨学生错题、试卷归档、编辑删改与复习组卷
+          {t('跨学生错题、试卷归档、编辑删改与复习组卷', 'Archive, edit, filter mistakes and generate review sheets')}
         </p>
       </div>
 
@@ -252,13 +262,13 @@ export function MistakesView(): React.ReactElement {
           value={uploadStudent}
           onChange={(e) => setUploadStudent(e.target.value ? Number(e.target.value) : '')}
         >
-          <option value="">选择归档学生…</option>
+          <option value="">{t('选择归档学生…', 'Select student…')}</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
         <button type="button" className="btn-primary" onClick={() => void upload()}>
-          + 上传错题/试卷归档
+          {t('+ 上传错题/试卷归档', '+ Upload Mistake / Exam')}
         </button>
         <div className="flex items-center gap-2 ml-auto flex-wrap">
           <button
@@ -268,7 +278,7 @@ export function MistakesView(): React.ReactElement {
             disabled={selected.size === 0}
             onClick={() => void deleteSelected()}
           >
-            批量删除{selected.size > 0 ? `（${selected.size}）` : ''}
+            {t('批量删除', 'Batch Delete')}{selected.size > 0 ? ` (${selected.size})` : ''}
           </button>
           <button
             type="button"
@@ -276,7 +286,7 @@ export function MistakesView(): React.ReactElement {
             disabled={selected.size === 0}
             onClick={openPaperPreview}
           >
-            📄 生成复习组卷清单{selected.size > 0 ? `（${selected.size}）` : ''}
+            📄 {t('生成复习组卷清单', 'Build Review Sheet')}{selected.size > 0 ? ` (${selected.size})` : ''}
           </button>
         </div>
       </div>
@@ -289,7 +299,7 @@ export function MistakesView(): React.ReactElement {
             value={studentFilter}
             onChange={(e) => setStudentFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
           >
-            <option value="all">全部学生</option>
+            <option value="all">{t('全部学生', 'All Students')}</option>
             {students.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
@@ -300,19 +310,19 @@ export function MistakesView(): React.ReactElement {
             value={masteryFilter}
             onChange={(e) => setMasteryFilter(e.target.value as MasteryStatus | 'all')}
           >
-            <option value="all">全部状态</option>
-            <option value="unmastered">待攻克</option>
-            <option value="reviewing">巩固中</option>
-            <option value="mastered">已掌握</option>
+            <option value="all">{t('全部状态', 'All Status')}</option>
+            <option value="unmastered">{t('待攻克', 'Unmastered')}</option>
+            <option value="reviewing">{t('巩固中', 'Reviewing')}</option>
+            <option value="mastered">{t('已掌握', 'Mastered')}</option>
           </select>
-          <span className="pill pill-neutral">{shown.length} 项</span>
+          <span className="pill pill-neutral">{shown.length} {t('项', 'items')}</span>
           <label className="ml-auto inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: 'var(--text-muted)' }}>
             <input
               type="checkbox"
               checked={removeDiskOnDelete}
               onChange={(e) => setRemoveDiskOnDelete(e.target.checked)}
             />
-            <span>删除时同步清理本地磁盘文件</span>
+            <span>{t('删除时同步清理本地磁盘文件', 'Also delete file on disk')}</span>
           </label>
         </div>
 
@@ -331,7 +341,7 @@ export function MistakesView(): React.ReactElement {
                   onChange={() => toggle(m.id)}
                 />
                 <span className="pill pill-accent">{m.student_name}</span>
-                <span className="pill pill-neutral">{CATEGORY_LABEL[m.category] || m.category}</span>
+                <span className="pill pill-neutral">{categoryText(m.category)}</span>
                 <span className="text-sm flex-1 min-w-0 truncate" title={m.title}>{m.title}</span>
                 {m.note && editingId !== m.id && (
                   <span className="text-xs truncate max-w-[180px]" style={{ color: 'var(--text-muted)' }} title={m.note}>
@@ -341,20 +351,20 @@ export function MistakesView(): React.ReactElement {
                 <button
                   type="button"
                   className={`pill ${MASTERY_PILL[m.mastery_status]}`}
-                  title="点击切换掌握状态"
+                  title={t('点击切换掌握状态', 'Click to cycle mastery')}
                   onClick={() => void cycle(m)}
                 >
-                  {MASTERY_LABEL[m.mastery_status]}
+                  {masteryText(m.mastery_status)}
                 </button>
                 <button type="button" className="btn-ghost py-1 px-2 text-xs" onClick={() => void openFile(m.relative_path)}>
-                  打开
+                  {t('打开', 'Open')}
                 </button>
                 <button
                   type="button"
                   className="btn-ghost py-1 px-2 text-xs"
                   onClick={() => (editingId === m.id ? setEditingId(null) : startEdit(m))}
                 >
-                  {editingId === m.id ? '取消' : '编辑'}
+                  {editingId === m.id ? t('取消', 'Cancel') : t('编辑', 'Edit')}
                 </button>
                 <button
                   type="button"
@@ -362,7 +372,7 @@ export function MistakesView(): React.ReactElement {
                   style={{ color: 'var(--alert)' }}
                   onClick={() => void deleteOne(m)}
                 >
-                  删除
+                  {t('删除', 'Delete')}
                 </button>
               </div>
 

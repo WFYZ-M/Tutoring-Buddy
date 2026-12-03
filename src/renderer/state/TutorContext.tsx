@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type {
   ApiProfile,
+  AppLocale,
   DataRootInfo,
   NavViewId,
+  QuadrantId,
   Student,
   StudentDetailBundle,
   ThemeId,
@@ -21,21 +23,33 @@ export interface OpenPanelsState {
   memo: boolean
 }
 
+// Inner panels stay open when rendered inside expanded quadrants/tabs
 export const DEFAULT_OPEN_PANELS: OpenPanelsState = {
   basic: true,
   persona: true,
-  scores: false,
-  calendar: false,
-  weakness: false,
-  materials: false,
-  ledger: false,
+  scores: true,
+  calendar: true,
+  weakness: true,
+  materials: true,
+  ledger: true,
   memo: true
+}
+
+export type OpenQuadrantsState = Record<QuadrantId, boolean>
+
+export const INITIAL_OPEN_QUADRANTS: OpenQuadrantsState = {
+  profile: false,
+  teaching: false,
+  finance: false,
+  reminders: false
 }
 
 export interface TutorContextValue {
   loading: boolean
   dataRoot: DataRootInfo | null
   settings: UiSettings
+  locale: AppLocale
+  t: (zh: string, en: string) => string
   activeView: NavViewId
   setActiveView: (view: NavViewId) => void
   searchQuery: string
@@ -47,11 +61,20 @@ export interface TutorContextValue {
   refreshAll: () => Promise<void>
   updateUiSettings: (patch: Partial<UiSettings>) => Promise<void>
   setTheme: (theme: ThemeId) => Promise<void>
+  setLocale: (locale: AppLocale) => Promise<void>
+  toggleSidebarCollapsed: () => Promise<void>
   adjustZoom: (delta: number) => Promise<void>
   resetZoom: () => Promise<void>
   openPanels: OpenPanelsState
   togglePanel: (key: keyof OpenPanelsState) => void
   toggleAllPanels: () => void
+  openQuadrants: OpenQuadrantsState
+  toggleQuadrant: (id: QuadrantId) => void
+  expandAllQuadrants: () => void
+  collapseAllQuadrants: () => void
+  swapQuadrantSlots: (fromIdx: number, toIdx: number) => Promise<void>
+  quickNotesOpen: boolean
+  setQuickNotesOpen: React.Dispatch<React.SetStateAction<boolean>>
   resume: TutorResumeDto | null
   setResumeState: React.Dispatch<React.SetStateAction<TutorResumeDto | null>>
   apiProfiles: ApiProfile[]
@@ -68,8 +91,11 @@ const TutorContext = createContext<TutorContextValue | null>(null)
 const FALLBACK_SETTINGS: UiSettings = {
   theme: 'h09',
   uiScale: 1.0,
-  sidebarWidth: 224,
-  showPaletteBar: true,
+  sidebarWidth: 208,
+  sidebarCollapsed: false,
+  locale: 'zh',
+  slotOrder: ['profile', 'teaching', 'finance', 'reminders'],
+  showPaletteBar: false,
   hideMoney: false,
   activeStudentId: null
 }
@@ -83,11 +109,20 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
   const [students, setStudents] = useState<Student[]>([])
   const [activeStudentBundle, setActiveStudentBundle] = useState<StudentDetailBundle | null>(null)
   const [openPanels, setOpenPanels] = useState<OpenPanelsState>(DEFAULT_OPEN_PANELS)
+  const [openQuadrants, setOpenQuadrants] = useState<OpenQuadrantsState>(INITIAL_OPEN_QUADRANTS)
+  const [quickNotesOpen, setQuickNotesOpen] = useState(false)
   const [resume, setResumeState] = useState<TutorResumeDto | null>(null)
   const [apiProfiles, setApiProfiles] = useState<ApiProfile[]>([])
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const locale: AppLocale = settings.locale === 'en' ? 'en' : 'zh'
+
+  const t = useCallback(
+    (zh: string, en: string): string => (locale === 'en' ? en : zh),
+    [locale]
+  )
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg)
@@ -97,12 +132,12 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     }, 2400)
   }, [])
 
-  // Sync CSS root variables when settings change
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme)
+    document.documentElement.setAttribute('lang', locale === 'en' ? 'en' : 'zh-CN')
     document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale))
     document.documentElement.style.setProperty('--sidebar-width', `${settings.sidebarWidth}px`)
-  }, [settings.theme, settings.uiScale, settings.sidebarWidth])
+  }, [settings.theme, settings.uiScale, settings.sidebarWidth, locale])
 
   const refreshAll = useCallback(async () => {
     const boot = await window.tutorApi.getBootstrap()
@@ -135,19 +170,36 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     [updateUiSettings]
   )
 
+  const setLocale = useCallback(
+    async (nextLocale: AppLocale) => {
+      await updateUiSettings({ locale: nextLocale })
+      showToast(nextLocale === 'en' ? 'Switched to English' : '已切换为简体中文')
+    },
+    [updateUiSettings, showToast]
+  )
+
+  const toggleSidebarCollapsed = useCallback(async () => {
+    const next = !settings.sidebarCollapsed
+    await updateUiSettings({ sidebarCollapsed: next })
+  }, [settings.sidebarCollapsed, updateUiSettings])
+
   const adjustZoom = useCallback(
     async (delta: number) => {
       const next = Math.round(Math.min(1.25, Math.max(0.85, settings.uiScale + delta)) * 100) / 100
       await updateUiSettings({ uiScale: next })
-      showToast(`界面缩放：${Math.round(next * 100)}%`)
+      showToast(
+        locale === 'en'
+          ? `UI Scale: ${Math.round(next * 100)}%`
+          : `界面缩放：${Math.round(next * 100)}%`
+      )
     },
-    [settings.uiScale, updateUiSettings, showToast]
+    [settings.uiScale, updateUiSettings, showToast, locale]
   )
 
   const resetZoom = useCallback(async () => {
     await updateUiSettings({ uiScale: 1.0 })
-    showToast('界面缩放：100%')
-  }, [updateUiSettings, showToast])
+    showToast(locale === 'en' ? 'UI Scale: 100%' : '界面缩放：100%')
+  }, [updateUiSettings, showToast, locale])
 
   const selectStudent = useCallback(async (studentId: number) => {
     const detail = await window.tutorApi.getStudentDetail(studentId)
@@ -182,24 +234,49 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     setOpenPanels((prev) => ({ ...prev, [key]: !prev[key] }))
   }, [])
 
-  const toggleAllPanels = useCallback(() => {
-    setOpenPanels((prev) => {
-      const allOpen = Object.values(prev).every(Boolean)
-      const nextValue = !allOpen
-      return {
-        basic: nextValue,
-        persona: nextValue,
-        scores: nextValue,
-        calendar: nextValue,
-        weakness: nextValue,
-        materials: nextValue,
-        ledger: nextValue,
-        memo: nextValue
-      }
-    })
+  const toggleQuadrant = useCallback((id: QuadrantId) => {
+    setOpenQuadrants((prev) => ({ ...prev, [id]: !prev[id] }))
   }, [])
 
-  // Global keyboard shortcuts: Ctrl+K, Ctrl+= / Ctrl+-, Ctrl+0
+  const expandAllQuadrants = useCallback(() => {
+    setOpenQuadrants({
+      profile: true,
+      teaching: true,
+      finance: true,
+      reminders: true
+    })
+    setQuickNotesOpen(true)
+  }, [])
+
+  const collapseAllQuadrants = useCallback(() => {
+    setOpenQuadrants({
+      profile: false,
+      teaching: false,
+      finance: false,
+      reminders: false
+    })
+    setQuickNotesOpen(false)
+  }, [])
+
+  const toggleAllPanels = useCallback(() => {
+    const allOpen = Object.values(openQuadrants).every(Boolean) && quickNotesOpen
+    if (allOpen) collapseAllQuadrants()
+    else expandAllQuadrants()
+  }, [openQuadrants, quickNotesOpen, collapseAllQuadrants, expandAllQuadrants])
+
+  const swapQuadrantSlots = useCallback(
+    async (fromIdx: number, toIdx: number) => {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx > 3 || toIdx > 3) return
+      const nextOrder = [...settings.slotOrder]
+      const temp = nextOrder[fromIdx]
+      nextOrder[fromIdx] = nextOrder[toIdx]
+      nextOrder[toIdx] = temp
+      await updateUiSettings({ slotOrder: nextOrder })
+    },
+    [settings.slotOrder, updateUiSettings]
+  )
+
+  // Global keyboard shortcuts: Ctrl+K, Ctrl+B, Ctrl+= / Ctrl+-, Ctrl+0
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (!(e.ctrlKey || e.metaKey)) return
@@ -209,6 +286,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
         const input = document.getElementById('globalSearchInput') as HTMLInputElement | null
         input?.focus()
         input?.select()
+      } else if (k === 'b') {
+        e.preventDefault()
+        void toggleSidebarCollapsed()
       } else if (e.key === '=' || e.key === '+') {
         e.preventDefault()
         void adjustZoom(0.05)
@@ -222,7 +302,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [adjustZoom, resetZoom])
+  }, [adjustZoom, resetZoom, toggleSidebarCollapsed])
 
   const activeApiProfile =
     apiProfiles.find((p) => p.is_active === 1) || apiProfiles[0] || null
@@ -233,6 +313,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
         loading,
         dataRoot,
         settings,
+        locale,
+        t,
         activeView,
         setActiveView,
         searchQuery,
@@ -244,11 +326,20 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
         refreshAll,
         updateUiSettings,
         setTheme,
+        setLocale,
+        toggleSidebarCollapsed,
         adjustZoom,
         resetZoom,
         openPanels,
         togglePanel,
         toggleAllPanels,
+        openQuadrants,
+        toggleQuadrant,
+        expandAllQuadrants,
+        collapseAllQuadrants,
+        swapQuadrantSlots,
+        quickNotesOpen,
+        setQuickNotesOpen,
         resume,
         setResumeState,
         apiProfiles,

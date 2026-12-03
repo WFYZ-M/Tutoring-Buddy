@@ -329,6 +329,18 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
       ctx.getDb().savePrepNote(input)
   )
   ipcMain.handle('tb:deletePrepNote', (_e, id: string) => ctx.getDb().deletePrepNote(id))
+
+  ipcMain.handle('tb:listQuickNotes', (_e, studentId: number) =>
+    ctx.getDb().listQuickNotes(studentId)
+  )
+  ipcMain.handle(
+    'tb:createQuickNote',
+    (_e, input: { student_id: number; tag?: string; content: string }) =>
+      ctx.getDb().createQuickNote(input)
+  )
+  ipcMain.handle('tb:deleteQuickNote', (_e, noteId: string) =>
+    ctx.getDb().deleteQuickNote(noteId)
+  )
 }
 
 export { ensureTutorDeskDirs }

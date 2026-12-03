@@ -7,6 +7,11 @@ export type NavViewId =
   | 'editor'
   | 'resume'
   | 'api'
+  | 'settings'
+
+export type AppLocale = 'zh' | 'en'
+export type TeachingMode = 'offline' | 'online'
+export type QuadrantId = 'profile' | 'teaching' | 'finance' | 'reminders'
 
 export type ThemeId =
   | 'h01'
@@ -42,9 +47,26 @@ export interface UiSettings {
   theme: ThemeId
   uiScale: number // 0.85 ~ 1.25
   sidebarWidth: number // 170 ~ 340
+  sidebarCollapsed: boolean
+  locale: AppLocale
+  slotOrder: QuadrantId[]
   showPaletteBar: boolean
   hideMoney: boolean
   activeStudentId: number | null
+}
+
+export interface ReminderItem {
+  id: string
+  text: string
+  done: boolean
+}
+
+export interface QuickNote {
+  id: string
+  student_id: number
+  tag: string
+  content: string
+  created_at: string
 }
 
 export interface Student {
@@ -59,9 +81,12 @@ export interface Student {
   parent_contact: string
   address: string
   commute_route: string
+  teaching_mode: TeachingMode
+  online_platform: string
   student_persona: string
   parent_persona: string
   personal_memo: string
+  reminders_json: string
   hourly_rate: number
   status: string
   created_at: string
@@ -79,9 +104,12 @@ export interface CreateStudentInput {
   parent_contact?: string
   address?: string
   commute_route?: string
+  teaching_mode?: TeachingMode
+  online_platform?: string
   student_persona?: string
   parent_persona?: string
   personal_memo?: string
+  reminders_json?: string
   hourly_rate?: number
 }
 
@@ -220,6 +248,7 @@ export interface StudentDetailBundle {
   latestWeakness: WeaknessReportDto | null
   ledgerEntries: LedgerEntry[]
   ledgerSummary: LedgerSummary
+  quickNotes: QuickNote[]
 }
 
 export interface TutorResumeDto {
@@ -372,4 +401,8 @@ export interface TutorBuddyApi {
   listPrepNotes(): Promise<PrepNoteItem[]>
   savePrepNote(input: { id?: string; title: string; studentId?: number | null; content: string }): Promise<PrepNoteItem>
   deletePrepNote(id: string): Promise<void>
+
+  listQuickNotes(studentId: number): Promise<QuickNote[]>
+  createQuickNote(input: { student_id: number; tag?: string; content: string }): Promise<QuickNote>
+  deleteQuickNote(noteId: string): Promise<void>
 }

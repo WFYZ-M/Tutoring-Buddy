@@ -11,7 +11,7 @@ function formatSize(bytes: number): string {
 }
 
 export function LibraryView(): React.ReactElement {
-  const { searchQuery, showToast } = useTutor()
+  const { t, searchQuery, showToast } = useTutor()
   const [files, setFiles] = useState<PublicLibraryFile[]>([])
   const [loading, setLoading] = useState(true)
   const [category, setCategory] = useState(CATEGORIES[0])
@@ -94,9 +94,9 @@ export function LibraryView(): React.ReactElement {
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">公共资料库</h1>
+        <h1 className="text-xl font-semibold">{t('公共资料库', 'Shared Library')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-          通用讲义、真题与沟通模板统一管理
+          {t('通用讲义、真题与沟通模板统一管理', 'Manage shared handouts, past exams, and templates')}
         </p>
       </div>
 
@@ -107,7 +107,7 @@ export function LibraryView(): React.ReactElement {
           aria-label="导入分类"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          placeholder="分类"
+          placeholder={t('分类', 'Category')}
         />
         <datalist id="libraryCategoryList">
           {CATEGORIES.map((c) => (
@@ -115,14 +115,14 @@ export function LibraryView(): React.ReactElement {
           ))}
         </datalist>
         <button type="button" className="btn-primary" onClick={() => void importFiles()}>
-          + 导入文件至公共资料库
+          {t('+ 导入文件至公共资料库', '+ Import Files')}
         </button>
         <button
           type="button"
           className="btn-ghost"
           onClick={() => void openPath('files/公共资料库', (p) => window.tutorApi.openInExplorer(p))}
         >
-          📂 打开资料库文件夹
+          📂 {t('打开资料库文件夹', 'Open Folder')}
         </button>
       </div>
 
@@ -131,7 +131,7 @@ export function LibraryView(): React.ReactElement {
           <input
             className="input-dark flex-1 min-w-[180px]"
             aria-label="搜索资料"
-            placeholder="搜索文件名或分类…"
+            placeholder={t('搜索文件名或分类…', 'Filter by filename or category…')}
             value={localQuery}
             onChange={(e) => setLocalQuery(e.target.value)}
           />
@@ -141,12 +141,12 @@ export function LibraryView(): React.ReactElement {
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
           >
-            <option value="all">全部分类</option>
+            <option value="all">{t('全部分类', 'All Categories')}</option>
             {Array.from(new Set([...CATEGORIES, ...files.map((f) => f.category)])).map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <span className="pill pill-neutral">{shown.length} 个文件</span>
+          <span className="pill pill-neutral">{shown.length} {t('个文件', 'files')}</span>
         </div>
 
         {loading ? (
@@ -187,7 +187,7 @@ export function LibraryView(): React.ReactElement {
                 className="btn-ghost py-1 px-2 text-xs"
                 onClick={() => void openPath(f.relative_path, (p) => window.tutorApi.openRelativeFile(p))}
               >
-                打开预览
+                {t('打开预览', 'Open')}
               </button>
               <button
                 type="button"
@@ -197,7 +197,7 @@ export function LibraryView(): React.ReactElement {
                   setRenameDraft(f.name)
                 }}
               >
-                重命名
+                {t('重命名', 'Rename')}
               </button>
               <button
                 type="button"
@@ -205,7 +205,7 @@ export function LibraryView(): React.ReactElement {
                 style={{ color: 'var(--alert)' }}
                 onClick={() => void deleteFile(f)}
               >
-                删除
+                {t('删除', 'Delete')}
               </button>
             </div>
           ))

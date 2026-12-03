@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
+import type { TeachingMode } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
-import { ChevronIcon } from '../common/Icons'
+import { isHighSchoolGrade } from '../../utils/format'
 
 interface BasicForm {
   age: string
@@ -10,18 +11,19 @@ interface BasicForm {
   subject: string
   hourly_rate: string
   parent_contact: string
+  teaching_mode: TeachingMode
+  online_platform: string
   address: string
   commute_route: string
 }
 
 export function BasicInfoPanel(): React.ReactElement | null {
-  const { activeStudentBundle, openPanels, togglePanel, refreshActiveStudent, showToast } = useTutor()
+  const { t, activeStudentBundle, refreshActiveStudent, showToast } = useTutor()
   const student = activeStudentBundle?.student ?? null
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState<BasicForm | null>(null)
 
-  // Leave edit mode when switching students
   useEffect(() => {
     setEditing(false)
   }, [student?.id])
@@ -37,11 +39,12 @@ export function BasicInfoPanel(): React.ReactElement | null {
       subject: student.subject,
       hourly_rate: String(student.hourly_rate),
       parent_contact: student.parent_contact,
-      address: student.address,
-      commute_route: student.commute_route
+      teaching_mode: student.teaching_mode === 'online' ? 'online' : 'offline',
+      online_platform: student.online_platform || '',
+      address: student.address || '',
+      commute_route: student.commute_route || ''
     })
     setEditing(true)
-    if (!openPanels.basic) togglePanel('basic')
   }
 
   const save = async (): Promise<void> => {
@@ -50,158 +53,204 @@ export function BasicInfoPanel(): React.ReactElement | null {
     try {
       const age = parseInt(form.age, 10)
       const rate = parseFloat(form.hourly_rate)
+      const showElec = isHighSchoolGrade(form.grade)
       await window.tutorApi.updateStudent(student.id, {
         age: Number.isNaN(age) ? null : age,
         gender: form.gender.trim(),
         grade: form.grade.trim(),
-        electives: form.electives.trim(),
+        electives: showElec ? form.electives.trim() : '',
         subject: form.subject.trim(),
         hourly_rate: Number.isNaN(rate) ? student.hourly_rate : rate,
         parent_contact: form.parent_contact.trim(),
-        address: form.address.trim(),
-        commute_route: form.commute_route.trim()
+        teaching_mode: form.teaching_mode,
+        online_platform: form.teaching_mode === 'online' ? form.online_platform.trim() : '',
+        address: form.teaching_mode === 'offline' ? form.address.trim() : '',
+        commute_route: form.teaching_mode === 'offline' ? form.commute_route.trim() : ''
       })
       await refreshActiveStudent()
       setEditing(false)
-      showToast('学生基本信息已保存')
+      showToast(t('学生基本信息已保存', 'Basic info saved'))
     } catch (err) {
-      showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`)
+      showToast(`${t('保存失败', 'Save failed')}: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setSaving(false)
     }
   }
 
-  const setField = (key: keyof BasicForm, value: string): void =>
+  const setField = <K extends keyof BasicForm>(key: K, value: BasicForm[K]): void =>
     setForm((f) => (f ? { ...f, [key]: value } : f))
 
   const muted = { color: 'var(--text-muted)' }
-  const isOpen = openPanels.basic
-
-  const field = (key: keyof BasicForm, label: string, type = 'text'): React.ReactElement => (
-    <div className="card-inner px-3 py-2 text-xs">
-      <label htmlFor={`bi-${key}`} className="block mb-1" style={muted}>
-        {label}
-      </label>
-      <input
-        id={`bi-${key}`}
-        type={type}
-        className="input-dark text-xs"
-        value={form ? form[key] : ''}
-        onChange={(e) => setField(key, e.target.value)}
-      />
-    </div>
-  )
+  const isOnline = student.teaching_mode === 'online'
+  const showDisplayElectives = isHighSchoolGrade(student.grade) && Boolean(student.electives?.trim())
 
   return (
-    <section
-      className={`card-surface accordion-item ${isOpen ? 'open' : ''}`}
-      style={{ borderLeft: '3px solid var(--sec-basic)' }}
-    >
-      <div
-        className="accordion-header"
-        role="button"
-        tabIndex={0}
-        aria-expanded={isOpen}
-        onClick={() => togglePanel('basic')}
-        onKeyDown={(e) => {
-          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault()
-            togglePanel('basic')
-          }
-        }}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--sec-basic)' }}>
           <span aria-hidden="true">🪪</span>
-          <span className="font-medium text-sm">学生基本信息</span>
-          <span className="pill pill-neutral hidden sm:inline-flex">
-            {student.age ?? '--'}岁 · {student.gender} · {student.electives}
-          </span>
+          <span>{t('基础档案', 'Basic Info')}</span>
         </div>
-        <div className="flex items-center gap-2">
-          {student.commute_route ? (
-            <span className="pill pill-info hidden md:inline-flex">🚇 {student.commute_route}</span>
-          ) : null}
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             className="btn-ghost py-1 px-2.5 text-xs"
             disabled={saving}
-            onClick={(e) => {
-              e.stopPropagation()
-              if (editing) void save()
-              else startEdit()
-            }}
+            onClick={() => (editing ? void save() : startEdit())}
           >
-            {editing ? (saving ? '保存中...' : '保存') : '✎ 编辑信息'}
+            {editing
+              ? saving
+                ? t('保存中...', 'Saving...')
+                : t('保存', 'Save')
+              : t('✎ 编辑信息', '✎ Edit')}
           </button>
-          {editing ? (
-            <button
-              type="button"
-              className="btn-ghost py-1 px-2.5 text-xs"
-              onClick={(e) => {
-                e.stopPropagation()
-                setEditing(false)
-              }}
-            >
-              取消
+          {editing && (
+            <button type="button" className="btn-ghost py-1 px-2 text-xs" onClick={() => setEditing(false)}>
+              {t('取消', 'Cancel')}
             </button>
-          ) : null}
-          <ChevronIcon />
+          )}
         </div>
       </div>
-      <div className="accordion-body pt-3.5 space-y-2.5">
-        {editing && form ? (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {field('age', '年龄', 'number')}
-              {field('gender', '性别')}
-              {field('grade', '年级')}
-              {field('electives', '选课')}
-              {field('subject', '辅导科目')}
-              {field('hourly_rate', '课时单价（元/h）', 'number')}
-              {field('parent_contact', '家长联系')}
+
+      {editing && form ? (
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="card-inner px-3 py-2 text-xs">
+              <label className="block mb-1" style={muted}>{t('年龄', 'Age')}</label>
+              <input type="number" className="input-dark text-xs" value={form.age} onChange={(e) => setField('age', e.target.value)} />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {field('address', '授课地址')}
-              {field('commute_route', '路线与耗时')}
+            <div className="card-inner px-3 py-2 text-xs">
+              <label className="block mb-1" style={muted}>{t('性别', 'Gender')}</label>
+              <select className="input-dark text-xs" value={form.gender} onChange={(e) => setField('gender', e.target.value)}>
+                <option value="男">{t('男', 'Male')}</option>
+                <option value="女">{t('女', 'Female')}</option>
+              </select>
             </div>
-          </>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="card-inner px-3 py-2 text-xs">
+              <label className="block mb-1" style={muted}>{t('年级', 'Grade')}</label>
+              <input className="input-dark text-xs" value={form.grade} onChange={(e) => setField('grade', e.target.value)} />
+            </div>
+            {isHighSchoolGrade(form.grade) && (
               <div className="card-inner px-3 py-2 text-xs">
-                <span style={muted}>年龄与性别：</span>
-                <span className="font-medium">
-                  {student.age ?? '--'}岁 · {student.gender}
-                </span>
+                <label className="block mb-1" style={muted}>{t('选课', 'Electives')}</label>
+                <input className="input-dark text-xs" value={form.electives} onChange={(e) => setField('electives', e.target.value)} />
               </div>
-              <div className="card-inner px-3 py-2 text-xs">
-                <span style={muted}>年级与选课：</span>
-                <span className="font-medium">
-                  {student.grade} · {student.electives}
-                </span>
-              </div>
-              <div className="card-inner px-3 py-2 text-xs">
-                <span style={muted}>辅导科目：</span>
-                <span className="font-medium">
-                  {student.subject}
-                  {student.hourly_rate ? `（${student.hourly_rate} 元/h）` : ''}
-                </span>
-              </div>
-              <div className="card-inner px-3 py-2 text-xs">
-                <span style={muted}>家长联系：</span>
-                <span className="font-medium">{student.parent_contact}</span>
+            )}
+            <div className="card-inner px-3 py-2 text-xs">
+              <label className="block mb-1" style={muted}>{t('辅导科目', 'Subject')}</label>
+              <input className="input-dark text-xs" value={form.subject} onChange={(e) => setField('subject', e.target.value)} />
+            </div>
+            <div className="card-inner px-3 py-2 text-xs">
+              <label className="block mb-1" style={muted}>{t('课时单价（元/h）', 'Rate (¥/h)')}</label>
+              <input type="number" className="input-dark text-xs" value={form.hourly_rate} onChange={(e) => setField('hourly_rate', e.target.value)} />
+            </div>
+            <div className="card-inner px-3 py-2 text-xs col-span-2 sm:col-span-3">
+              <label className="block mb-1" style={muted}>{t('家长联系', 'Parent Contact')}</label>
+              <input className="input-dark text-xs" value={form.parent_contact} onChange={(e) => setField('parent_contact', e.target.value)} />
+            </div>
+          </div>
+
+          <div className="card-inner px-3 py-2.5 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span style={muted}>{t('授课模式', 'Teaching Mode')}</span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  className={form.teaching_mode === 'offline' ? 'btn-primary py-1 px-2.5 text-xs' : 'btn-ghost py-1 px-2.5 text-xs'}
+                  onClick={() => setField('teaching_mode', 'offline')}
+                >
+                  🚇 {t('线下', 'Offline')}
+                </button>
+                <button
+                  type="button"
+                  className={form.teaching_mode === 'online' ? 'btn-primary py-1 px-2.5 text-xs' : 'btn-ghost py-1 px-2.5 text-xs'}
+                  onClick={() => setField('teaching_mode', 'online')}
+                >
+                  💻 {t('线上', 'Online')}
+                </button>
               </div>
             </div>
-            <div className="card-inner px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            {form.teaching_mode === 'offline' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block mb-1" style={muted}>{t('授课地址', 'Address')}</label>
+                  <input className="input-dark text-xs" value={form.address} onChange={(e) => setField('address', e.target.value)} />
+                </div>
+                <div>
+                  <label className="block mb-1" style={muted}>{t('路线与大概耗时', 'Route & Time')}</label>
+                  <input className="input-dark text-xs" value={form.commute_route} onChange={(e) => setField('commute_route', e.target.value)} />
+                </div>
+              </div>
+            ) : (
               <div>
-                <span style={muted}>授课地址：</span>
-                <span className="font-medium">{student.address}</span>
+                <label className="block mb-1" style={muted}>{t('授课软件', 'Online Platform')}</label>
+                <input
+                  className="input-dark text-xs"
+                  placeholder={t('例如：腾讯会议 / ClassIn / Zoom', 'e.g. Tencent Meeting / ClassIn / Zoom')}
+                  value={form.online_platform}
+                  onChange={(e) => setField('online_platform', e.target.value)}
+                />
               </div>
-              {student.commute_route ? <span className="pill pill-info">🚇 {student.commute_route}</span> : null}
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="card-inner px-3 py-2 text-xs">
+              <span style={muted}>{t('年龄与性别：', 'Age & Gender: ')}</span>
+              <span className="font-medium">
+                {student.age ?? '--'}
+                {t('岁', 'y')} · {student.gender === '女' ? t('女', 'Female') : t('男', 'Male')}
+              </span>
             </div>
-          </>
-        )}
-      </div>
-    </section>
+            <div className="card-inner px-3 py-2 text-xs">
+              <span style={muted}>
+                {showDisplayElectives ? t('年级与选课：', 'Grade & Electives: ') : t('年级：', 'Grade: ')}
+              </span>
+              <span className="font-medium">
+                {student.grade || '--'}
+                {showDisplayElectives ? ` · ${student.electives}` : ''}
+              </span>
+            </div>
+            <div className="card-inner px-3 py-2 text-xs">
+              <span style={muted}>{t('辅导科目：', 'Subject: ')}</span>
+              <span className="font-medium">
+                {student.subject}
+                {student.hourly_rate ? `（¥${student.hourly_rate}/h）` : ''}
+              </span>
+            </div>
+            <div className="card-inner px-3 py-2 text-xs">
+              <span style={muted}>{t('家长联系：', 'Parent: ')}</span>
+              <span className="font-medium">{student.parent_contact || '--'}</span>
+            </div>
+          </div>
+
+          <div className="card-inner px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            {isOnline ? (
+              <>
+                <div>
+                  <span style={muted}>{t('授课模式：', 'Mode: ')}</span>
+                  <span className="font-medium">{t('线上授课', 'Online')}</span>
+                </div>
+                <span className="pill pill-info">
+                  💻 {student.online_platform || t('未填写授课软件', 'Platform not set')}
+                </span>
+              </>
+            ) : (
+              <>
+                <div>
+                  <span style={muted}>{t('授课地址：', 'Address: ')}</span>
+                  <span className="font-medium">{student.address || t('未填写', 'Not set')}</span>
+                </div>
+                {student.commute_route ? (
+                  <span className="pill pill-info">🚇 {student.commute_route}</span>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

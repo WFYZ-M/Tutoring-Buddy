@@ -13,9 +13,12 @@ CREATE TABLE IF NOT EXISTS students (
     parent_contact  TEXT,
     address         TEXT,
     commute_route   TEXT,
+    teaching_mode   TEXT NOT NULL DEFAULT 'offline',
+    online_platform TEXT DEFAULT '',
     student_persona TEXT,
     parent_persona  TEXT,
     personal_memo   TEXT,
+    reminders_json  TEXT DEFAULT '[]',
     hourly_rate     REAL DEFAULT 0,
     status          TEXT NOT NULL DEFAULT 'active',
     created_at      TEXT DEFAULT (datetime('now', 'localtime')),
@@ -107,3 +110,15 @@ CREATE TABLE IF NOT EXISTS api_profiles (
     is_active       INTEGER NOT NULL DEFAULT 0,
     created_at      TEXT DEFAULT (datetime('now', 'localtime'))
 );
+
+-- 9. 学生随手记表
+CREATE TABLE IF NOT EXISTS student_quick_notes (
+    id              TEXT PRIMARY KEY,
+    student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    tag             TEXT NOT NULL DEFAULT '随想',
+    content         TEXT NOT NULL,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_quick_notes_student_time
+    ON student_quick_notes (student_id, created_at DESC);

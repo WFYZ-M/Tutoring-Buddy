@@ -61,6 +61,27 @@ test('TutorDatabase initializes 8 tables, seeds demo data, and stores only relat
     assert.equal(created.ledgerEntry?.amount, 400)
     assert.equal(db.getStudentDetail(detail.student.id).ledgerEntries.length, beforeCount + 1)
 
+    // Test student_quick_notes CRUD and online teaching_mode
+    const qn = db.createQuickNote({
+      student_id: detail.student.id,
+      tag: '课堂灵感',
+      content: '图像法辅助求极值点偏移'
+    })
+    assert.ok(qn.id.startsWith('qn_'))
+    assert.ok(db.listQuickNotes(detail.student.id).some((x) => x.id === qn.id))
+    db.deleteQuickNote(qn.id)
+    assert.ok(!db.listQuickNotes(detail.student.id).some((x) => x.id === qn.id))
+
+    const onlineStu = db.createStudent({
+      name: '王线上',
+      grade: '初二',
+      electives: '',
+      teaching_mode: 'online',
+      online_platform: '腾讯会议'
+    })
+    assert.equal(onlineStu.student.teaching_mode, 'online')
+    assert.equal(onlineStu.student.online_platform, '腾讯会议')
+
     // Path traversal guard
     assert.throws(() => resolveInsideDataRoot(info.dataRootPath, '../../Windows/win.ini'))
 

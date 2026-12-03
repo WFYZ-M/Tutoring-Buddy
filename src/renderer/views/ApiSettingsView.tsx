@@ -5,19 +5,19 @@ import { useTutor } from '../state/TutorContext'
 const PRESETS: Array<{ label: string; name: string; base_url: string; model_name: string }> = [
   { label: 'DeepSeek', name: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', model_name: 'deepseek-chat' },
   {
-    label: 'Google Gemini (OpenAI 兼容端点)',
+    label: 'Google Gemini (OpenAI Compatible)',
     name: 'Google Gemini',
     base_url: 'https://generativelanguage.googleapis.com/v1beta/openai',
     model_name: 'gemini-2.5-flash'
   },
   {
-    label: '通义千问 Qwen',
-    name: '通义千问 Qwen',
+    label: 'Qwen (DashScope)',
+    name: 'Qwen',
     base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     model_name: 'qwen-plus'
   },
   { label: 'Moonshot Kimi', name: 'Moonshot Kimi', base_url: 'https://api.moonshot.cn/v1', model_name: 'moonshot-v1-8k' },
-  { label: 'OpenAI / 自定义兼容接口', name: 'OpenAI', base_url: 'https://api.openai.com/v1', model_name: 'gpt-4o-mini' }
+  { label: 'OpenAI / Custom Relay', name: 'OpenAI', base_url: 'https://api.openai.com/v1', model_name: 'gpt-4o-mini' }
 ]
 
 interface Draft {
@@ -35,7 +35,7 @@ function toDraft(p: ApiProfile): Draft {
 }
 
 export function ApiSettingsView(): React.ReactElement {
-  const { apiProfiles, activeApiProfile, refreshApiProfiles, dataRoot, refreshAll, showToast } = useTutor()
+  const { t, apiProfiles, activeApiProfile, refreshApiProfiles, showToast } = useTutor()
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [showKey, setShowKey] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -50,7 +50,6 @@ export function ApiSettingsView(): React.ReactElement {
   }, [activeApiProfile, initialized])
 
   const patch = (p: Partial<Draft>): void => setDraft((d) => ({ ...d, ...p }))
-
   const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
   const activate = async (p: ApiProfile): Promise<void> => {
@@ -60,7 +59,7 @@ export function ApiSettingsView(): React.ReactElement {
       setDraft(toDraft(p))
       setTestResult(null)
     } catch (e) {
-      showToast(`切换失败：${errMsg(e)}`)
+      showToast(`${t('切换失败', 'Switch failed')}: ${errMsg(e)}`)
     }
   }
 
@@ -69,9 +68,9 @@ export function ApiSettingsView(): React.ReactElement {
       await window.tutorApi.deleteApiProfile(p.id)
       await refreshApiProfiles()
       if (draft.id === p.id) setDraft(EMPTY_DRAFT)
-      showToast('已删除配置')
+      showToast(t('已删除配置', 'Profile deleted'))
     } catch (e) {
-      showToast(`删除失败：${errMsg(e)}`)
+      showToast(`${t('删除失败', 'Delete failed')}: ${errMsg(e)}`)
     }
   }
 
@@ -86,7 +85,9 @@ export function ApiSettingsView(): React.ReactElement {
       })
       setTestResult({
         ok: res.ok,
-        message: res.ok ? `连接成功${res.latencyMs != null ? `（${res.latencyMs} ms）` : ''}` : res.message
+        message: res.ok
+          ? `${t('连接成功', 'Connected')}${res.latencyMs != null ? ` (${res.latencyMs} ms)` : ''}`
+          : res.message
       })
     } catch (e) {
       setTestResult({ ok: false, message: errMsg(e) })
@@ -97,7 +98,7 @@ export function ApiSettingsView(): React.ReactElement {
 
   const save = async (): Promise<void> => {
     if (!draft.name.trim() || !draft.base_url.trim() || !draft.model_name.trim()) {
-      showToast('请填写配置名称、Base URL 与模型名称')
+      showToast(t('请填写配置名称、Base URL 与模型名称', 'Please fill Name, Base URL, and Model'))
       return
     }
     try {
@@ -109,36 +110,27 @@ export function ApiSettingsView(): React.ReactElement {
         api_key: draft.api_key.trim()
       })
       await refreshApiProfiles()
-      showToast('已保存本地配置')
+      showToast(t('已保存本地配置', 'API profile saved locally'))
     } catch (e) {
-      showToast(`保存失败：${errMsg(e)}`)
-    }
-  }
-
-  const chooseDir = async (): Promise<void> => {
-    try {
-      const res = await window.tutorApi.chooseDataRootDir()
-      if (res.changed) {
-        await refreshAll()
-        showToast('本地数据目录已更改')
-      }
-    } catch (e) {
-      showToast(`更改失败：${errMsg(e)}`)
+      showToast(`${t('保存失败', 'Save failed')}: ${errMsg(e)}`)
     }
   }
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">大模型 API 设置</h1>
+        <h1 className="text-xl font-semibold">{t('大模型 API 设置', 'AI Model API Settings')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-          采用 OpenAI 兼容协议，支持 DeepSeek、GPT、Gemini、通义千问、Kimi 等主流模型（密钥仅保存在本地）
+          {t(
+            '采用 OpenAI 兼容协议，支持 DeepSeek、GPT、Gemini、通义千问及各类第三方中转站（密钥仅保存在本地）',
+            'OpenAI-compatible protocol supporting DeepSeek, GPT, Gemini, Qwen, and custom API relays (keys stored locally only)'
+          )}
         </p>
       </div>
 
       <div className="card-surface p-5 space-y-2.5">
         <div className="flex items-center justify-between">
-          <div className="text-sm font-medium">已保存配置</div>
+          <div className="text-sm font-medium">{t('已保存配置', 'Saved Profiles')}</div>
           <button
             type="button"
             className="btn-ghost text-xs py-1"
@@ -147,23 +139,31 @@ export function ApiSettingsView(): React.ReactElement {
               setTestResult(null)
             }}
           >
-            + 新增配置
+            {t('+ 新增配置', '+ New Profile')}
           </button>
         </div>
         {apiProfiles.length === 0 && (
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无配置，请在下方填写并保存</div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {t('暂无配置，请在下方填写并保存', 'No profiles yet.')}
+          </div>
         )}
         {apiProfiles.map((p) => (
           <div key={p.id} className="card-inner px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
-            <button type="button" className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer" onClick={() => activate(p)}>
+            <button
+              type="button"
+              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+              onClick={() => void activate(p)}
+            >
               <span className={`pill ${p.is_active === 1 ? 'pill-positive' : 'pill-neutral'}`}>
-                {p.is_active === 1 ? '使用中' : '点击启用'}
+                {p.is_active === 1 ? t('使用中', 'Active') : t('点击启用', 'Activate')}
               </span>
               <span className="font-medium truncate">{p.name}</span>
-              <span className="truncate font-mono" style={{ color: 'var(--text-muted)' }}>{p.model_name}</span>
+              <span className="truncate font-mono" style={{ color: 'var(--text-muted)' }}>
+                {p.model_name}
+              </span>
             </button>
-            <button type="button" className="btn-ghost py-0.5 px-2 text-xs" onClick={() => remove(p)}>
-              删除
+            <button type="button" className="btn-ghost py-0.5 px-2 text-xs" onClick={() => void remove(p)}>
+              {t('删除', 'Delete')}
             </button>
           </div>
         ))}
@@ -172,7 +172,7 @@ export function ApiSettingsView(): React.ReactElement {
       <div className="card-surface p-5 space-y-3.5">
         <div>
           <label htmlFor="apiProvider" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
-            预设服务商
+            {t('预设服务商', 'Provider Preset')}
           </label>
           <select
             id="apiProvider"
@@ -183,18 +183,31 @@ export function ApiSettingsView(): React.ReactElement {
               if (preset) patch({ name: preset.name, base_url: preset.base_url, model_name: preset.model_name })
             }}
           >
-            <option value="" disabled>选择预设以自动填充…</option>
+            <option value="" disabled>
+              {t('选择预设以自动填充…', 'Select a preset to prefill…')}
+            </option>
             {PRESETS.map((p, i) => (
-              <option key={p.label} value={i}>{p.label}</option>
+              <option key={p.label} value={i}>
+                {p.label}
+              </option>
             ))}
           </select>
         </div>
         <div>
-          <label htmlFor="apiName" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>配置名称</label>
-          <input id="apiName" className="input-dark" value={draft.name} onChange={(e) => patch({ name: e.target.value })} />
+          <label htmlFor="apiName" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+            {t('配置名称', 'Profile Name')}
+          </label>
+          <input
+            id="apiName"
+            className="input-dark"
+            value={draft.name}
+            onChange={(e) => patch({ name: e.target.value })}
+          />
         </div>
         <div>
-          <label htmlFor="apiBaseUrl" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>Base URL</label>
+          <label htmlFor="apiBaseUrl" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+            Base URL
+          </label>
           <input
             id="apiBaseUrl"
             className="input-dark font-mono text-xs"
@@ -204,7 +217,9 @@ export function ApiSettingsView(): React.ReactElement {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="apiModel" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>模型名称（Model）</label>
+            <label htmlFor="apiModel" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+              {t('模型名称（Model）', 'Model ID')}
+            </label>
             <input
               id="apiModel"
               className="input-dark font-mono text-xs"
@@ -213,7 +228,9 @@ export function ApiSettingsView(): React.ReactElement {
             />
           </div>
           <div>
-            <label htmlFor="apiKeyInput" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>API Key</label>
+            <label htmlFor="apiKeyInput" className="block text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+              API Key
+            </label>
             <div className="flex gap-2">
               <input
                 id="apiKeyInput"
@@ -223,14 +240,17 @@ export function ApiSettingsView(): React.ReactElement {
                 value={draft.api_key}
                 onChange={(e) => patch({ api_key: e.target.value })}
               />
-              <button type="button" className="btn-ghost text-xs px-2" onClick={() => setShowKey((v) => !v)}>
-                {showKey ? '隐藏' : '显示'}
+              <button type="button" className="btn-ghost text-xs px-2 shrink-0" onClick={() => setShowKey((v) => !v)}>
+                {showKey ? t('隐藏', 'Hide') : t('显示', 'Show')}
               </button>
             </div>
           </div>
         </div>
         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-          密钥仅以明文保存在本机 TutorDesk/data/tutor.db 中，不会上传至任何服务器。
+          {t(
+            '密钥仅保存在本机 TutorDesk/data/tutor.db 中，不会上传至任何第三方服务器。',
+            'API keys are stored locally in TutorDesk/data/tutor.db and never uploaded.'
+          )}
         </p>
         {testResult && (
           <div
@@ -242,33 +262,11 @@ export function ApiSettingsView(): React.ReactElement {
           </div>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" className="btn-ghost" onClick={test} disabled={testing}>
-            {testing ? '测试中...' : '🔌 测试连接'}
+          <button type="button" className="btn-ghost" onClick={() => void test()} disabled={testing}>
+            {testing ? t('测试中...', 'Testing...') : t('🔌 测试连接', '🔌 Test Connection')}
           </button>
-          <button type="button" className="btn-primary" onClick={save}>
-            保存本地配置
-          </button>
-        </div>
-      </div>
-
-      <div className="card-surface p-5 space-y-3">
-        <div className="text-sm font-medium">本地数据目录（TutorDesk 本地优先存储）</div>
-        <div className="space-y-1.5 text-xs">
-          <div>
-            <span style={{ color: 'var(--text-muted)' }}>数据根目录：</span>
-            <span className="font-mono break-all">{dataRoot?.dataRootPath ?? '—'}</span>
-          </div>
-          <div>
-            <span style={{ color: 'var(--text-muted)' }}>数据库文件：</span>
-            <span className="font-mono break-all">{dataRoot?.dbPath ?? '—'}</span>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" className="btn-ghost text-xs" onClick={() => window.tutorApi.openInExplorer()}>
-            📂 打开数据目录
-          </button>
-          <button type="button" className="btn-ghost text-xs" onClick={chooseDir}>
-            更改存储目录...
+          <button type="button" className="btn-primary" onClick={() => void save()}>
+            {t('保存本地配置', 'Save Locally')}
           </button>
         </div>
       </div>

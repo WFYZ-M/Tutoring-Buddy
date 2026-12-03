@@ -554,7 +554,7 @@
 
     :root {
       --ui-scale: 1;
-      --sidebar-width: 224px;
+      --sidebar-width: 208px;
     }
     html {
       font-size: calc(16px * var(--ui-scale));
@@ -624,6 +624,23 @@
       flex-direction: column;
       flex-shrink: 0;
       overflow-y: auto;
+      overflow-x: hidden;
+      transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), padding 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sidebar.collapsed {
+      width: 64px !important;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+    .sidebar.collapsed .sidebar-label {
+      display: none !important;
+    }
+    .sidebar.collapsed .nav-item {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+      gap: 0;
+      border-left-width: 0;
     }
 
     .main-scroll {
@@ -848,6 +865,74 @@
       opacity: 1;
       transform: translateY(0);
     }
+
+    /* 2x2 Center-Anchored Four-Quadrant Workspace Grid */
+    .quadrant-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(218px, auto) minmax(218px, auto);
+      gap: 6px;
+      align-content: center;
+    }
+    .quadrant-card {
+      min-height: 218px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    .quadrant-card.is-collapsed {
+      width: 218px;
+      height: 218px;
+    }
+    .quadrant-card.is-expanded {
+      width: 100%;
+    }
+    .quadrant-slot-0 {
+      border-radius: 22px 6px 6px 6px !important;
+      align-self: end;
+    }
+    .quadrant-slot-0.is-collapsed { justify-self: end; }
+    .quadrant-slot-0.is-expanded { justify-self: stretch; }
+
+    .quadrant-slot-1 {
+      border-radius: 6px 22px 6px 6px !important;
+      align-self: end;
+    }
+    .quadrant-slot-1.is-collapsed { justify-self: start; }
+    .quadrant-slot-1.is-expanded { justify-self: stretch; }
+
+    .quadrant-slot-2 {
+      border-radius: 6px 6px 6px 22px !important;
+      align-self: start;
+    }
+    .quadrant-slot-2.is-collapsed { justify-self: end; }
+    .quadrant-slot-2.is-expanded { justify-self: stretch; }
+
+    .quadrant-slot-3 {
+      border-radius: 6px 6px 22px 6px !important;
+      align-self: start;
+    }
+    .quadrant-slot-3.is-collapsed { justify-self: start; }
+    .quadrant-slot-3.is-expanded { justify-self: stretch; }
+
+    .quadrant-card.drag-over {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px var(--accent-soft), var(--card-shadow) !important;
+    }
+    }
+
+    @media (max-width: 767px) {
+      .quadrant-grid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .quadrant-card.is-collapsed,
+      .quadrant-card.is-expanded {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 150px;
+        justify-self: stretch !important;
+        align-self: stretch !important;
+        border-radius: 14px !important;
+      }
     }
 
     @media (max-width: 820px) {

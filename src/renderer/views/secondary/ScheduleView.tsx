@@ -14,7 +14,7 @@ const STATUS_PILL: Record<LessonStatus, string> = {
 }
 
 export function ScheduleView(): React.ReactElement {
-  const { students, selectStudent, refreshActiveStudent, showToast } = useTutor()
+  const { t, students, selectStudent, refreshActiveStudent, showToast } = useTutor()
   const [lessons, setLessons] = useState<LessonWithStudent[]>([])
   const [loading, setLoading] = useState(true)
   const [studentFilter, setStudentFilter] = useState<number | 'all'>('all')
@@ -101,42 +101,49 @@ export function ScheduleView(): React.ReactElement {
 
   const labelStyle = { color: 'var(--text-muted)' }
 
+  const statusText = (s: LessonStatus): string =>
+    s === 'scheduled'
+      ? t('待上课', 'Scheduled')
+      : s === 'completed'
+        ? t('已完成', 'Completed')
+        : t('已取消', 'Canceled')
+
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">排课与课消</h1>
+        <h1 className="text-xl font-semibold">{t('排课与课消', 'Schedule & Hours')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-          跨学生统一排课与课时扣减管理
+          {t('跨学生统一排课与课时扣减管理', 'Unified cross-student scheduling and hour tracking')}
         </p>
       </div>
 
       <div className="card-surface p-4 flex items-center gap-3 flex-wrap">
         <select
           className="input-dark !w-auto min-w-[130px]"
-          aria-label="按学生筛选"
+          aria-label={t('按学生筛选', 'Filter by student')}
           value={studentFilter}
           onChange={(e) => setStudentFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
         >
-          <option value="all">全部学生</option>
+          <option value="all">{t('全部学生', 'All Students')}</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
         <select
           className="input-dark !w-auto min-w-[110px]"
-          aria-label="按状态筛选"
+          aria-label={t('按状态筛选', 'Filter by status')}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as LessonStatus | 'all')}
         >
-          <option value="all">全部</option>
-          <option value="scheduled">待上课</option>
-          <option value="completed">已完成</option>
-          <option value="canceled">已取消</option>
+          <option value="all">{t('全部', 'All')}</option>
+          <option value="scheduled">{t('待上课', 'Scheduled')}</option>
+          <option value="completed">{t('已完成', 'Completed')}</option>
+          <option value="canceled">{t('已取消', 'Canceled')}</option>
         </select>
-        <span className="pill pill-positive">已完成 {sumHours('completed')} h</span>
-        <span className="pill pill-info">待上 {sumHours('scheduled')} h</span>
+        <span className="pill pill-positive">{t('已完成', 'Done')} {sumHours('completed')} h</span>
+        <span className="pill pill-info">{t('待上', 'Upcoming')} {sumHours('scheduled')} h</span>
         <button type="button" className="btn-primary ml-auto" onClick={() => setShowForm((v) => !v)}>
-          + 新增跨学生排课
+          {t('+ 新增跨学生排课', '+ New Lesson')}
         </button>
       </div>
 
@@ -217,7 +224,7 @@ export function ScheduleView(): React.ReactElement {
               <span className="text-xs flex-1 min-w-0 truncate">
                 {l.chapter || '未填写章节'} · {l.duration_hours}h
               </span>
-              <span className={`pill ${STATUS_PILL[l.status]}`}>{STATUS_LABEL[l.status]}</span>
+              <span className={`pill ${STATUS_PILL[l.status]}`}>{statusText(l.status)}</span>
               <select
                 className="input-dark !w-auto min-w-[96px]"
                 aria-label="切换状态"
@@ -225,16 +232,16 @@ export function ScheduleView(): React.ReactElement {
                 onChange={(e) =>
                   void run(
                     () => window.tutorApi.updateLesson(l.id, { status: e.target.value as LessonStatus }),
-                    '状态已更新'
+                    t('状态已更新', 'Status updated')
                   )
                 }
               >
-                <option value="scheduled">待上课</option>
-                <option value="completed">已完成</option>
-                <option value="canceled">已取消</option>
+                <option value="scheduled">{t('待上课', 'Scheduled')}</option>
+                <option value="completed">{t('已完成', 'Completed')}</option>
+                <option value="canceled">{t('已取消', 'Canceled')}</option>
               </select>
               <button type="button" className="btn-ghost" onClick={() => void selectStudent(l.student_id)}>
-                查看档案
+                {t('查看档案', 'Profile')}
               </button>
               <button
                 type="button"
@@ -242,7 +249,7 @@ export function ScheduleView(): React.ReactElement {
                 style={{ color: 'var(--alert)' }}
                 onClick={() => remove(l)}
               >
-                删除
+                {t('删除', 'Delete')}
               </button>
             </div>
           ))

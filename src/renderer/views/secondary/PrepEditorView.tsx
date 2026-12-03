@@ -104,7 +104,7 @@ function MarkdownPreview({ source }: { source: string }): React.ReactElement {
 }
 
 export function PrepEditorView(): React.ReactElement {
-  const { students, refreshActiveStudent, showToast } = useTutor()
+  const { t, students, refreshActiveStudent, showToast } = useTutor()
   const [notes, setNotes] = useState<PrepNoteItem[]>([])
   const [loading, setLoading] = useState(true)
   const [currentId, setCurrentId] = useState<string | undefined>(undefined)
@@ -273,9 +273,12 @@ export function PrepEditorView(): React.ReactElement {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">备课编辑器</h1>
+        <h1 className="text-xl font-semibold">{t('备课编辑器', 'Lesson Prep Editor')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Markdown 教案编写，支持 # 标题、列表、代码块、**加粗** 与 $行内公式$ 预览
+          {t(
+            'Markdown 教案编写，支持 # 标题、列表、代码块、**加粗** 与 $行内公式$ 预览',
+            'Markdown lesson planning with live preview, local import, and student archiving'
+          )}
         </p>
       </div>
 
@@ -289,7 +292,13 @@ export function PrepEditorView(): React.ReactElement {
             open(notes.find((n) => n.id === e.target.value) ?? null)
           }}
         >
-          <option value="">{loading ? '加载中…' : notes.length ? '新教案（未保存）' : '暂无教案'}</option>
+          <option value="">
+            {loading
+              ? t('加载中…', 'Loading…')
+              : notes.length
+                ? t('新教案（未保存）', 'New Draft (Unsaved)')
+                : t('暂无教案', 'No Notes')}
+          </option>
           {notes.map((n) => (
             <option key={n.id} value={n.id}>{n.title}</option>
           ))}
@@ -301,7 +310,7 @@ export function PrepEditorView(): React.ReactElement {
             if (guard()) open(null)
           }}
         >
-          + 新建教案
+          {t('+ 新建教案', '+ New Note')}
         </button>
         <button
           type="button"
@@ -310,10 +319,10 @@ export function PrepEditorView(): React.ReactElement {
           disabled={!currentId}
           onClick={() => void remove()}
         >
-          删除教案
+          {t('删除教案', 'Delete')}
         </button>
         <label className="btn-ghost cursor-pointer">
-          📥 导入本地 MD/TXT
+          📥 {t('导入本地 MD/TXT', 'Import MD/TXT')}
           <input
             type="file"
             className="hidden"
@@ -327,7 +336,7 @@ export function PrepEditorView(): React.ReactElement {
           />
         </label>
         <button type="button" className="btn-ghost" onClick={() => void uploadAttachments()}>
-          📎 本地上传附件
+          📎 {t('本地上传附件', 'Upload Attachment')}
         </button>
         <select
           className="input-dark !w-auto min-w-[140px] ml-auto"
@@ -338,7 +347,7 @@ export function PrepEditorView(): React.ReactElement {
             setDirty(true)
           }}
         >
-          <option value="">不关联学生</option>
+          <option value="">{t('不关联学生', 'No Student Linked')}</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
@@ -393,14 +402,14 @@ export function PrepEditorView(): React.ReactElement {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button type="button" className="btn-primary" onClick={() => void save()}>
-            💾 保存教案
+            💾 {t('保存教案', 'Save Note')}
           </button>
           {studentId && (
             <button type="button" className="btn-ghost" onClick={() => void archive()}>
-              📤 归档至关联学生资料夹{bound ? `（${bound.name}）` : ''}
+              📤 {t('归档至关联学生资料夹', 'Archive to Student Folder')}{bound ? ` (${bound.name})` : ''}
             </button>
           )}
-          {dirty && <span className="pill pill-alert">未保存</span>}
+          {dirty && <span className="pill pill-alert">{t('未保存', 'Unsaved')}</span>}
         </div>
       </div>
     </div>

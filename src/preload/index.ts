@@ -55,7 +55,11 @@ const tutorApi: TutorBuddyApi = {
   deletePublicFile: (relativePath) => ipcRenderer.invoke('tb:deletePublicFile', relativePath),
   listPrepNotes: () => ipcRenderer.invoke('tb:listPrepNotes'),
   savePrepNote: (input) => ipcRenderer.invoke('tb:savePrepNote', input),
-  deletePrepNote: (id) => ipcRenderer.invoke('tb:deletePrepNote', id)
+  deletePrepNote: (id) => ipcRenderer.invoke('tb:deletePrepNote', id),
+
+  listQuickNotes: (studentId) => ipcRenderer.invoke('tb:listQuickNotes', studentId),
+  createQuickNote: (input) => ipcRenderer.invoke('tb:createQuickNote', input),
+  deleteQuickNote: (noteId) => ipcRenderer.invoke('tb:deleteQuickNote', noteId)
 }
 
 contextBridge.exposeInMainWorld('tutorApi', tutorApi)

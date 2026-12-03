@@ -1,79 +1,118 @@
 import React, { useEffect, useState } from 'react'
+import type { ReminderItem } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
-import { ChevronIcon } from '../common/Icons'
-
-type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+import { parseStudentReminders } from '../../utils/format'
 
 export function MemoPanel(): React.ReactElement | null {
-  const { activeStudentBundle, openPanels, togglePanel, refreshActiveStudent } = useTutor()
+  const { t, activeStudentBundle, refreshActiveStudent, showToast } = useTutor()
   const student = activeStudentBundle?.student
-  const [memo, setMemo] = useState('')
-  const [status, setStatus] = useState<SaveState>('idle')
+  const [items, setItems] = useState<ReminderItem[]>([])
+  const [draft, setDraft] = useState('')
 
-  const studentId = student?.id
-  const serverMemo = student?.personal_memo ?? ''
   useEffect(() => {
-    setMemo(serverMemo)
-  }, [studentId, serverMemo])
+    if (!student) return
+    setItems(parseStudentReminders(student))
+  }, [student?.id, student?.reminders_json, student?.personal_memo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!student) return null
 
-  const save = async (): Promise<void> => {
-    if (memo === student.personal_memo) return
-    setStatus('saving')
+  const persist = async (nextItems: ReminderItem[]): Promise<void> => {
+    setItems(nextItems)
+    const pendingSummary = nextItems
+      .filter((x) => !x.done)
+      .map((x) => x.text)
+      .join('；')
     try {
-      await window.tutorApi.updateStudent(student.id, { personal_memo: memo })
+      await window.tutorApi.updateStudent(student.id, {
+        reminders_json: JSON.stringify(nextItems),
+        personal_memo: pendingSummary
+      })
       await refreshActiveStudent()
-      setStatus('saved')
-    } catch {
-      setStatus('error')
+    } catch (err) {
+      showToast(`${t('保存失败', 'Save failed')}: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
-  const statusText =
-    status === 'saving' ? '保存中…' : status === 'saved' ? '已保存' : status === 'error' ? '保存失败' : ''
+  const addItem = async (): Promise<void> => {
+    const text = draft.trim()
+    if (!text) return
+    const next: ReminderItem[] = [
+      ...items,
+      { id: `rem_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text, done: false }
+    ]
+    setDraft('')
+    await persist(next)
+  }
+
+  const toggleItem = async (id: string): Promise<void> => {
+    const next = items.map((x) => (x.id === id ? { ...x, done: !x.done } : x))
+    await persist(next)
+  }
+
+  const removeItem = async (id: string): Promise<void> => {
+    const next = items.filter((x) => x.id !== id)
+    await persist(next)
+  }
 
   return (
-    <section className={`card-surface memo-card accordion-item ${openPanels.memo ? 'open' : ''}`}>
-      <div className="accordion-header" onClick={() => togglePanel('memo')}>
-        <div className="flex items-center gap-2.5">
-          <span>📌</span>
-          <span className="font-medium text-sm" style={{ color: 'var(--accent)' }}>
-            个人备注与提醒
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          {statusText && (
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }} role="status">
-              {statusText}
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn-ghost py-0.5 px-2 text-xs"
-            onClick={(e) => {
-              e.stopPropagation()
-              void save()
-            }}
-          >
-            保存备注
-          </button>
-          <ChevronIcon />
-        </div>
-      </div>
-      <div className="accordion-body pt-3">
-        <textarea
-          rows={2}
-          className="input-dark text-xs leading-relaxed"
-          placeholder="记录注意事项、下次课需带的资料或沟通提醒..."
-          value={memo}
-          onChange={(e) => {
-            setMemo(e.target.value)
-            setStatus('idle')
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          className="input-dark text-xs flex-1"
+          placeholder={t('输入课前注意事项或自我提醒，按回车添加...', 'Add pre-lesson reminder and press Enter...')}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              void addItem()
+            }
           }}
-          onBlur={() => void save()}
         />
+        <button type="button" className="btn-primary text-xs py-1.5 shrink-0" onClick={() => void addItem()}>
+          {t('+ 新增', '+ Add')}
+        </button>
       </div>
-    </section>
+
+      {items.length === 0 ? (
+        <div className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>
+          {t('暂无提醒事项，可在上方添加课前待办清单', 'No reminders yet.')}
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="card-inner px-3 py-2 flex items-start justify-between gap-2.5 text-xs"
+            >
+              <label className="flex items-start gap-2 flex-1 min-w-0 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 shrink-0"
+                  checked={item.done}
+                  onChange={() => void toggleItem(item.id)}
+                />
+                <span
+                  className={`leading-relaxed break-words ${item.done ? 'line-through' : ''}`}
+                  style={{ color: item.done ? 'var(--text-muted)' : 'var(--text-primary)' }}
+                >
+                  {item.text}
+                </span>
+              </label>
+              <button
+                type="button"
+                className="px-1.5 text-xs shrink-0"
+                style={{ color: 'var(--text-muted)' }}
+                title={t('删除该条提醒', 'Delete reminder')}
+                onClick={() => void removeItem(item.id)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

@@ -3,12 +3,12 @@ import type { Student } from '@shared/types'
 import { TutorProvider, useTutor } from './state/TutorContext'
 import { TopTitleBar } from './components/layout/TopTitleBar'
 import { ResizableSidebar } from './components/layout/ResizableSidebar'
-import { PaletteBar } from './components/layout/PaletteBar'
 import { CreateStudentModal } from './components/student/CreateStudentModal'
 import { ToastBar } from './components/common/ToastBar'
 import { StudentProfileView } from './views/StudentProfileView'
 import { ResumeView } from './views/ResumeView'
 import { ApiSettingsView } from './views/ApiSettingsView'
+import { SettingsView } from './views/SettingsView'
 import { OverviewView } from './views/secondary/OverviewView'
 import { ScheduleView } from './views/secondary/ScheduleView'
 import { MistakesView } from './views/secondary/MistakesView'
@@ -16,7 +16,7 @@ import { LibraryView } from './views/secondary/LibraryView'
 import { PrepEditorView } from './views/secondary/PrepEditorView'
 
 function WorkspaceShell(): React.ReactElement {
-  const { loading, activeView } = useTutor()
+  const { t, loading, activeView } = useTutor()
   const [studentModalOpen, setStudentModalOpen] = useState(false)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null)
 
@@ -39,7 +39,7 @@ function WorkspaceShell(): React.ReactElement {
     return (
       <div className="app-shell items-center justify-center">
         <div className="card-surface px-6 py-4 text-xs" style={{ color: 'var(--text-secondary)' }}>
-          正在加载本地 TutorDesk 数据库...
+          {t('正在加载本地 TutorDesk 数据库...', 'Loading local TutorDesk database...')}
         </div>
       </div>
     )
@@ -53,6 +53,8 @@ function WorkspaceShell(): React.ReactElement {
         return <ResumeView />
       case 'api':
         return <ApiSettingsView />
+      case 'settings':
+        return <SettingsView />
       case 'overview':
         return <OverviewView />
       case 'schedule':
@@ -74,13 +76,14 @@ function WorkspaceShell(): React.ReactElement {
       <div className="workspace-body">
         <ResizableSidebar onOpenCreateStudent={openCreateStudent} onEditStudent={openEditStudent} />
         <main className="main-scroll">
-          <div className="max-w-5xl mx-auto space-y-3.5">
-            <PaletteBar />
-            {renderView()}
-          </div>
+          <div className="max-w-5xl mx-auto space-y-3.5">{renderView()}</div>
         </main>
       </div>
-      <CreateStudentModal open={studentModalOpen} editingStudent={editingStudent} onClose={closeStudentModal} />
+      <CreateStudentModal
+        open={studentModalOpen}
+        editingStudent={editingStudent}
+        onClose={closeStudentModal}
+      />
       <ToastBar />
     </div>
   )

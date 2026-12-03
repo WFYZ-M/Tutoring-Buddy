@@ -1,15 +1,11 @@
 import React from 'react'
-import { getThemeById } from '@shared/themes'
 import { useTutor } from '../../state/TutorContext'
 
 export function TopTitleBar(): React.ReactElement {
   const {
-    settings,
+    t,
     searchQuery,
     setSearchQuery,
-    adjustZoom,
-    resetZoom,
-    updateUiSettings,
     activeApiProfile,
     setActiveView,
     setMobileSidebarOpen
@@ -23,13 +19,13 @@ export function TopTitleBar(): React.ReactElement {
         <button
           type="button"
           className="md:hidden btn-ghost px-2 py-1 text-xs"
-          aria-label="切换菜单"
+          aria-label={t('切换菜单', 'Toggle Menu')}
           onClick={() => setMobileSidebarOpen((v) => !v)}
         >
           ☰
         </button>
         <div
-          className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold"
+          className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0"
           style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)' }}
         >
           TB
@@ -56,7 +52,7 @@ export function TopTitleBar(): React.ReactElement {
           id="globalSearchInput"
           type="text"
           className={`input-dark pl-9 py-1.5 text-xs ${searchQuery ? 'pr-20' : 'pr-16'}`}
-          placeholder="搜索学生、错题或筛选模块..."
+          placeholder={t('搜索学生、错题或筛选模块...', 'Search students, mistakes, or modules...')}
           autoComplete="off"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -66,7 +62,7 @@ export function TopTitleBar(): React.ReactElement {
             type="button"
             className="absolute right-14 text-xs px-1"
             style={{ color: 'var(--text-muted)' }}
-            aria-label="清除搜索"
+            aria-label={t('清除搜索', 'Clear search')}
             onClick={() => setSearchQuery('')}
           >
             ✕
@@ -81,55 +77,21 @@ export function TopTitleBar(): React.ReactElement {
       </div>
 
       <div className="flex items-center gap-2">
-        <div
-          className="flex items-center rounded-lg overflow-hidden"
-          style={{ border: '1px solid var(--border-subtle)' }}
-          title="调节界面与字体大小（快捷键 Ctrl + / - / 0）"
-        >
-          <button
-            type="button"
-            className="btn-ghost border-0 rounded-none px-2 py-1 text-xs"
-            aria-label="缩小界面"
-            onClick={() => void adjustZoom(-0.05)}
-          >
-            A-
-          </button>
-          <button
-            type="button"
-            className="btn-ghost border-0 rounded-none px-2 py-1 text-xs font-mono"
-            style={{ borderLeft: '1px solid var(--border-subtle)', borderRight: '1px solid var(--border-subtle)' }}
-            title="点击重置为 100%"
-            onClick={() => void resetZoom()}
-          >
-            {Math.round(settings.uiScale * 100)}%
-          </button>
-          <button
-            type="button"
-            className="btn-ghost border-0 rounded-none px-2 py-1 text-xs"
-            aria-label="放大界面"
-            onClick={() => void adjustZoom(0.05)}
-          >
-            A+
-          </button>
-        </div>
         <button
           type="button"
           className="btn-ghost text-xs flex items-center gap-1.5 py-1"
-          onClick={() => void updateUiSettings({ showPaletteBar: !settings.showPaletteBar })}
-        >
-          <span aria-hidden="true">🎨</span>
-          <span>{getThemeById(settings.theme).name}</span>
-        </button>
-        <button
-          type="button"
-          className="btn-ghost text-xs hidden sm:flex items-center gap-1.5 py-1"
           onClick={() => setActiveView('api')}
+          title={t('配置大模型 API', 'Configure AI API')}
         >
           <span
-            className="w-2 h-2 rounded-full"
+            className="w-2 h-2 rounded-full shrink-0"
             style={{ background: apiReady ? 'var(--positive)' : 'var(--alert)' }}
           />
-          <span>{apiReady ? `AI · ${activeApiProfile?.model_name}` : 'AI 待配置密钥'}</span>
+          <span>
+            {apiReady
+              ? `AI · ${activeApiProfile?.model_name}`
+              : t('AI API 未配置', 'AI API Not Set')}
+          </span>
         </button>
       </div>
     </header>

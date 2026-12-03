@@ -1,4 +1,42 @@
-import type { UploadedFilePayload } from '@shared/types'
+import type { ReminderItem, Student, UploadedFilePayload } from '@shared/types'
+
+export function isHighSchoolGrade(grade: string | null | undefined): boolean {
+  if (!grade) return false
+  const g = grade.trim()
+  if (!g) return false
+  return /高[中一二三四复]|senior|high\s*school|(?:\bg(?:rade)?\s*(?:10|11|12)\b)|(?:^(?:10|11|12)(?:年级|th)?$)/i.test(g)
+}
+
+export function parseStudentReminders(
+  student: Pick<Student, 'reminders_json' | 'personal_memo'>
+): ReminderItem[] {
+  if (student.reminders_json) {
+    try {
+      const parsed = JSON.parse(student.reminders_json)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((item, idx) => ({
+          id: String(item.id || `rem_${idx}`),
+          text: String(item.text || ''),
+          done: Boolean(item.done)
+        })).filter((x) => x.text.trim().length > 0)
+      }
+    } catch {
+      // fall through
+    }
+  }
+  if (student.personal_memo && student.personal_memo.trim()) {
+    return student.personal_memo
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((text, idx) => ({
+        id: `legacy_${idx}`,
+        text,
+        done: false
+      }))
+  }
+  return []
+}
 
 export function formatMoney(val: number, hideMoney = false): string {
   if (hideMoney) return '¥****'

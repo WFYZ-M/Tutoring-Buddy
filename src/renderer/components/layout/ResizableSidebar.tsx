@@ -5,14 +5,14 @@ import { useTutor } from '../../state/TutorContext'
 const MIN_W = 170
 const MAX_W = 340
 
-const NAV_ITEMS: Array<{ id: NavViewId; icon: string; label: string }> = [
-  { id: 'overview', icon: '⊞', label: '总控台' },
-  { id: 'students', icon: '👤', label: '学生档案' },
-  { id: 'schedule', icon: '📅', label: '排课与课消' },
-  { id: 'mistakes', icon: '📑', label: '错题与组卷' },
-  { id: 'library', icon: '📁', label: '公共资料库' },
-  { id: 'editor', icon: '✎', label: '备课编辑器' },
-  { id: 'resume', icon: '🪪', label: '个人简历' }
+const NAV_ITEMS: Array<{ id: NavViewId; icon: string; zh: string; en: string }> = [
+  { id: 'overview', icon: '⊞', zh: '总控台', en: 'Overview' },
+  { id: 'students', icon: '👤', zh: '学生档案', en: 'Students' },
+  { id: 'schedule', icon: '📅', zh: '排课与课消', en: 'Schedule' },
+  { id: 'mistakes', icon: '📑', zh: '错题与组卷', en: 'Mistakes' },
+  { id: 'library', icon: '📁', zh: '公共资料库', en: 'Library' },
+  { id: 'editor', icon: '✎', zh: '备课编辑器', en: 'Prep Editor' },
+  { id: 'resume', icon: '🪪', zh: '个人简历', en: 'Resume' }
 ]
 
 function activateOnKey(e: React.KeyboardEvent, fn: () => void): void {
@@ -30,6 +30,7 @@ export function ResizableSidebar({
   onEditStudent: (student: Student) => void
 }): React.ReactElement {
   const {
+    t,
     activeView,
     setActiveView,
     setMobileSidebarOpen,
@@ -41,26 +42,11 @@ export function ResizableSidebar({
     refreshAll,
     showToast,
     updateUiSettings,
+    toggleSidebarCollapsed,
     settings
   } = useTutor()
 
-  const handleDeleteStudent = async (s: Student): Promise<void> => {
-    if (
-      !window.confirm(
-        `确认删除学生「${s.name}（${s.student_code}）」吗？\n其关联的排课、成绩、错题索引与收支记录将一并从数据库移除（本地已归档文件会保留在硬盘）。`
-      )
-    ) {
-      return
-    }
-    try {
-      await window.tutorApi.deleteStudent(s.id)
-      await refreshAll()
-      showToast(`已删除学生档案：${s.name}`)
-    } catch (err) {
-      showToast(`删除失败：${err instanceof Error ? err.message : String(err)}`)
-    }
-  }
-
+  const collapsed = settings.sidebarCollapsed
   const [dragging, setDragging] = useState(false)
   const widthRef = useRef<number>(settings.sidebarWidth)
 
@@ -101,47 +87,105 @@ export function ResizableSidebar({
     setMobileSidebarOpen(false)
   }
 
+  const handleDeleteStudent = async (s: Student): Promise<void> => {
+    const confirmMsg = t(
+      `确认删除学生「${s.name}（${s.student_code}）」吗？\n关联的排课、成绩、错题索引与收支记录将一并移除（本地物理文件保留）。`,
+      `Delete student "${s.name} (${s.student_code})"?\nRelated lessons, scores, mistake records, and ledger entries will be removed (local files on disk are kept).`
+    )
+    if (!window.confirm(confirmMsg)) return
+    try {
+      await window.tutorApi.deleteStudent(s.id)
+      await refreshAll()
+      showToast(t(`已删除学生档案：${s.name}`, `Deleted student: ${s.name}`))
+    } catch (err) {
+      showToast(`${t('删除失败', 'Delete failed')}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   return (
     <>
-      <aside className={`sidebar p-3 justify-between ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      <aside
+        className={`sidebar p-3 justify-between ${collapsed ? 'collapsed' : ''} ${
+          mobileSidebarOpen ? 'mobile-open' : ''
+        }`}
+      >
         <div>
-          <nav className="space-y-1">
-            {NAV_ITEMS.map((item) => (
-              <div
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                className={`nav-item ${activeView === item.id ? 'active' : ''}`}
-                onClick={() => goto(item.id)}
-                onKeyDown={(e) => activateOnKey(e, () => goto(item.id))}
+          {/* Top collapse toggle */}
+          <div className={`flex items-center mb-2 ${collapsed ? 'justify-center' : 'justify-between px-1'}`}>
+            <span className="sidebar-label text-[11px] font-medium truncate" style={{ color: 'var(--sidebar-muted)' }}>
+              {t('工作台导航', 'Navigation')}
+            </span>
+            <button
+              type="button"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-xs transition-colors"
+              style={{ color: 'var(--sidebar-secondary)', background: 'var(--sidebar-hover)' }}
+              title={
+                collapsed
+                  ? t('展开侧边栏 (Ctrl+B)', 'Expand Sidebar (Ctrl+B)')
+                  : t('收起侧边栏 (Ctrl+B)', 'Collapse Sidebar (Ctrl+B)')
+              }
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => void toggleSidebarCollapsed()}
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-3.5 h-3.5 transition-transform duration-200"
+                style={{ transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)' }}
               >
-                <span aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
-              </div>
-            ))}
+                <path d="M12.5 5L7.5 10L12.5 15" />
+              </svg>
+            </button>
+          </div>
+
+          <nav className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const label = t(item.zh, item.en)
+              return (
+                <div
+                  key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  title={label}
+                  className={`nav-item ${activeView === item.id ? 'active' : ''}`}
+                  onClick={() => goto(item.id)}
+                  onKeyDown={(e) => activateOnKey(e, () => goto(item.id))}
+                >
+                  <span aria-hidden="true" className="text-sm shrink-0">{item.icon}</span>
+                  <span className="sidebar-label truncate">{label}</span>
+                </div>
+              )
+            })}
           </nav>
 
-          <div className="my-4 border-t" style={{ borderColor: 'var(--border-subtle)' }} />
+          <div className="my-3.5 border-t" style={{ borderColor: 'var(--border-subtle)' }} />
 
-          <div className="px-2 mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              快速切换学生
+          <div className={`mb-2 flex items-center ${collapsed ? 'justify-center' : 'px-2 justify-between'}`}>
+            <span className="sidebar-label text-xs font-medium" style={{ color: 'var(--sidebar-muted)' }}>
+              {t('快速切换学生', 'Students')}
             </span>
             <button
               type="button"
               className="text-xs hover:underline"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: collapsed ? 'var(--sidebar-text)' : 'var(--accent)' }}
+              title={t('新建学生档案', 'New Student')}
               onClick={onOpenCreateStudent}
             >
-              + 新建
+              {collapsed ? '＋' : t('+ 新建', '+ New')}
             </button>
           </div>
+
           <div className="space-y-1">
             {filtered.map((s) => (
               <div
                 key={s.id}
                 role="button"
                 tabIndex={0}
+                title={`${s.name} · ${s.grade} ${s.subject}`}
                 className={`group nav-item ${
                   activeView === 'students' && s.id === activeStudentBundle?.student.id ? 'active' : ''
                 }`}
@@ -149,7 +193,7 @@ export function ResizableSidebar({
                 onKeyDown={(e) => activateOnKey(e, () => void selectStudent(s.id))}
               >
                 <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium shrink-0"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-medium shrink-0"
                   style={{
                     background: 'var(--sidebar-hover)',
                     border: '1px solid var(--sidebar-border)',
@@ -158,71 +202,87 @@ export function ResizableSidebar({
                 >
                   {s.name.slice(0, 1)}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="sidebar-label min-w-0 flex-1">
                   <div className="truncate text-xs font-medium">{s.name}</div>
-                  <div className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  <div className="truncate text-[11px]" style={{ color: 'var(--sidebar-muted)' }}>
                     {s.grade} · {s.subject}
                   </div>
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                  <button
-                    type="button"
-                    className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
-                    style={{ color: 'var(--sidebar-secondary)' }}
-                    title={`编辑 ${s.name}`}
-                    aria-label={`编辑学生 ${s.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onEditStudent(s)
-                    }}
-                  >
-                    ✎
-                  </button>
-                  <button
-                    type="button"
-                    className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
-                    style={{ color: 'var(--alert)' }}
-                    title={`删除 ${s.name}`}
-                    aria-label={`删除学生 ${s.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      void handleDeleteStudent(s)
-                    }}
-                  >
-                    ✕
-                  </button>
-                </div>
+                {!collapsed && (
+                  <div className="sidebar-label flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                      style={{ color: 'var(--sidebar-secondary)' }}
+                      title={t(`编辑 ${s.name}`, `Edit ${s.name}`)}
+                      aria-label={`Edit ${s.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onEditStudent(s)
+                      }}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                      style={{ color: 'var(--alert)' }}
+                      title={t(`删除 ${s.name}`, `Delete ${s.name}`)}
+                      aria-label={`Delete ${s.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handleDeleteStudent(s)
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
-            {filtered.length === 0 ? (
-              <div className="px-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                未找到匹配的学生
+            {filtered.length === 0 && !collapsed ? (
+              <div className="sidebar-label px-2 text-[11px]" style={{ color: 'var(--sidebar-muted)' }}>
+                {t('未找到匹配的学生', 'No matching students')}
               </div>
             ) : null}
           </div>
         </div>
 
-        <div className="pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="pt-3 border-t space-y-1" style={{ borderColor: 'var(--border-subtle)' }}>
           <div
             role="button"
             tabIndex={0}
+            title={t('API 设置', 'API Settings')}
             className={`nav-item ${activeView === 'api' ? 'active' : ''}`}
             onClick={() => goto('api')}
             onKeyDown={(e) => activateOnKey(e, () => goto('api'))}
           >
-            <span aria-hidden="true">⚙</span>
-            <span>API 设置</span>
+            <span aria-hidden="true" className="text-sm shrink-0">🔑</span>
+            <span className="sidebar-label truncate">{t('API 设置', 'API Settings')}</span>
+          </div>
+          <div
+            role="button"
+            tabIndex={0}
+            title={t('设置', 'Settings')}
+            className={`nav-item ${activeView === 'settings' ? 'active' : ''}`}
+            onClick={() => goto('settings')}
+            onKeyDown={(e) => activateOnKey(e, () => goto('settings'))}
+          >
+            <span aria-hidden="true" className="text-sm shrink-0">⚙</span>
+            <span className="sidebar-label truncate">{t('设置', 'Settings')}</span>
           </div>
         </div>
       </aside>
-      <div
-        className={`sidebar-resizer ${dragging ? 'dragging' : ''}`}
-        title="左右拖动调节侧边栏宽度"
-        onMouseDown={(e) => {
-          e.preventDefault()
-          setDragging(true)
-        }}
-      />
+      {!collapsed && (
+        <div
+          className={`sidebar-resizer ${dragging ? 'dragging' : ''}`}
+          title={t('左右拖动调节侧边栏宽度', 'Drag to resize sidebar')}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+        />
+      )}
     </>
   )
 }
