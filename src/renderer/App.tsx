@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import type { Student } from '@shared/types'
 import { TutorProvider, useTutor } from './state/TutorContext'
 import { TopTitleBar } from './components/layout/TopTitleBar'
 import { ResizableSidebar } from './components/layout/ResizableSidebar'
@@ -16,7 +17,23 @@ import { PrepEditorView } from './views/secondary/PrepEditorView'
 
 function WorkspaceShell(): React.ReactElement {
   const { loading, activeView } = useTutor()
-  const [createStudentOpen, setCreateStudentOpen] = useState(false)
+  const [studentModalOpen, setStudentModalOpen] = useState(false)
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null)
+
+  const openCreateStudent = (): void => {
+    setEditingStudent(null)
+    setStudentModalOpen(true)
+  }
+
+  const openEditStudent = (student: Student): void => {
+    setEditingStudent(student)
+    setStudentModalOpen(true)
+  }
+
+  const closeStudentModal = (): void => {
+    setStudentModalOpen(false)
+    setEditingStudent(null)
+  }
 
   if (loading) {
     return (
@@ -31,7 +48,7 @@ function WorkspaceShell(): React.ReactElement {
   const renderView = (): React.ReactElement => {
     switch (activeView) {
       case 'students':
-        return <StudentProfileView onOpenCreateStudent={() => setCreateStudentOpen(true)} />
+        return <StudentProfileView onOpenCreateStudent={openCreateStudent} />
       case 'resume':
         return <ResumeView />
       case 'api':
@@ -47,7 +64,7 @@ function WorkspaceShell(): React.ReactElement {
       case 'editor':
         return <PrepEditorView />
       default:
-        return <StudentProfileView onOpenCreateStudent={() => setCreateStudentOpen(true)} />
+        return <StudentProfileView onOpenCreateStudent={openCreateStudent} />
     }
   }
 
@@ -55,7 +72,7 @@ function WorkspaceShell(): React.ReactElement {
     <div className="app-shell">
       <TopTitleBar />
       <div className="workspace-body">
-        <ResizableSidebar onOpenCreateStudent={() => setCreateStudentOpen(true)} />
+        <ResizableSidebar onOpenCreateStudent={openCreateStudent} onEditStudent={openEditStudent} />
         <main className="main-scroll">
           <div className="max-w-5xl mx-auto space-y-3.5">
             <PaletteBar />
@@ -63,7 +80,7 @@ function WorkspaceShell(): React.ReactElement {
           </div>
         </main>
       </div>
-      <CreateStudentModal open={createStudentOpen} onClose={() => setCreateStudentOpen(false)} />
+      <CreateStudentModal open={studentModalOpen} editingStudent={editingStudent} onClose={closeStudentModal} />
       <ToastBar />
     </div>
   )

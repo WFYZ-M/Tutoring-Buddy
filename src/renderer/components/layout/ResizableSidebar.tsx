@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import type { NavViewId } from '@shared/types'
+import type { NavViewId, Student } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
 
 const MIN_W = 170
@@ -22,7 +22,13 @@ function activateOnKey(e: React.KeyboardEvent, fn: () => void): void {
   }
 }
 
-export function ResizableSidebar({ onOpenCreateStudent }: { onOpenCreateStudent: () => void }): React.ReactElement {
+export function ResizableSidebar({
+  onOpenCreateStudent,
+  onEditStudent
+}: {
+  onOpenCreateStudent: () => void
+  onEditStudent: (student: Student) => void
+}): React.ReactElement {
   const {
     activeView,
     setActiveView,
@@ -32,9 +38,28 @@ export function ResizableSidebar({ onOpenCreateStudent }: { onOpenCreateStudent:
     activeStudentBundle,
     searchQuery,
     selectStudent,
+    refreshAll,
+    showToast,
     updateUiSettings,
     settings
   } = useTutor()
+
+  const handleDeleteStudent = async (s: Student): Promise<void> => {
+    if (
+      !window.confirm(
+        `确认删除学生「${s.name}（${s.student_code}）」吗？\n其关联的排课、成绩、错题索引与收支记录将一并从数据库移除（本地已归档文件会保留在硬盘）。`
+      )
+    ) {
+      return
+    }
+    try {
+      await window.tutorApi.deleteStudent(s.id)
+      await refreshAll()
+      showToast(`已删除学生档案：${s.name}`)
+    } catch (err) {
+      showToast(`删除失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
 
   const [dragging, setDragging] = useState(false)
   const widthRef = useRef<number>(settings.sidebarWidth)
@@ -117,7 +142,7 @@ export function ResizableSidebar({ onOpenCreateStudent }: { onOpenCreateStudent:
                 key={s.id}
                 role="button"
                 tabIndex={0}
-                className={`nav-item ${
+                className={`group nav-item ${
                   activeView === 'students' && s.id === activeStudentBundle?.student.id ? 'active' : ''
                 }`}
                 onClick={() => void selectStudent(s.id)}
@@ -138,6 +163,34 @@ export function ResizableSidebar({ onOpenCreateStudent }: { onOpenCreateStudent:
                   <div className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
                     {s.grade} · {s.subject}
                   </div>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                    style={{ color: 'var(--sidebar-secondary)' }}
+                    title={`编辑 ${s.name}`}
+                    aria-label={`编辑学生 ${s.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onEditStudent(s)
+                    }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                    style={{ color: 'var(--alert)' }}
+                    title={`删除 ${s.name}`}
+                    aria-label={`删除学生 ${s.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void handleDeleteStudent(s)
+                    }}
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
             ))}

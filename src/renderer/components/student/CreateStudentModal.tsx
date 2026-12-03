@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import type { Student } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
 
 const EMPTY = {
@@ -16,17 +17,40 @@ const EMPTY = {
 
 export function CreateStudentModal({
   open,
-  onClose
+  onClose,
+  editingStudent = null
 }: {
   open: boolean
   onClose: () => void
+  editingStudent?: Student | null
 }): React.ReactElement | null {
   const { refreshAll, showToast } = useTutor()
   const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
 
+  useEffect(() => {
+    if (!open) return
+    if (editingStudent) {
+      setForm({
+        name: editingStudent.name || '',
+        age: editingStudent.age != null ? String(editingStudent.age) : '',
+        gender: editingStudent.gender || '男',
+        grade: editingStudent.grade || '',
+        electives: editingStudent.electives || '',
+        subject: editingStudent.subject || '',
+        hourly_rate: String(editingStudent.hourly_rate ?? 200),
+        parent_contact: editingStudent.parent_contact || '',
+        address: editingStudent.address || '',
+        commute_route: editingStudent.commute_route || ''
+      })
+    } else {
+      setForm(EMPTY)
+    }
+  }, [open, editingStudent])
+
   if (!open) return null
 
+  const isEdit = Boolean(editingStudent)
   const set = (key: keyof typeof EMPTY, value: string): void => setForm((f) => ({ ...f, [key]: value }))
 
   const submit = async (): Promise<void> => {
@@ -38,7 +62,7 @@ export function CreateStudentModal({
     try {
       const age = parseInt(form.age, 10)
       const rate = parseFloat(form.hourly_rate)
-      await window.tutorApi.createStudent({
+      const payload = {
         name: form.name.trim(),
         age: Number.isNaN(age) ? null : age,
         gender: form.gender,
@@ -49,13 +73,20 @@ export function CreateStudentModal({
         parent_contact: form.parent_contact.trim(),
         address: form.address.trim(),
         commute_route: form.commute_route.trim()
-      })
-      await refreshAll()
-      showToast(`已新建学生档案：${form.name.trim()}`)
+      }
+      if (editingStudent) {
+        await window.tutorApi.updateStudent(editingStudent.id, payload)
+        await refreshAll()
+        showToast(`已更新学生档案：${payload.name}`)
+      } else {
+        await window.tutorApi.createStudent(payload)
+        await refreshAll()
+        showToast(`已新建学生档案：${payload.name}`)
+      }
       setForm(EMPTY)
       onClose()
     } catch (err) {
-      showToast(`新建失败：${err instanceof Error ? err.message : String(err)}`)
+      showToast(`${isEdit ? '更新' : '新建'}失败：${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setSaving(false)
     }
@@ -77,7 +108,7 @@ export function CreateStudentModal({
       <div className="card-surface w-full max-w-lg p-5 space-y-4 max-h-full overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 id="createStudentTitle" className="font-semibold text-base">
-            新建学生档案
+            {isEdit ? `编辑学生档案（${editingStudent?.student_code}）` : '新建学生档案'}
           </h3>
           <button
             type="button"
@@ -163,7 +194,7 @@ export function CreateStudentModal({
             取消
           </button>
           <button type="button" className="btn-primary" disabled={saving} onClick={() => void submit()}>
-            {saving ? '创建中...' : '创建学生'}
+            {saving ? (isEdit ? '保存中...' : '创建中...') : isEdit ? '保存修改' : '创建学生'}
           </button>
         </div>
       </div>

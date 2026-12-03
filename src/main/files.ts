@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
 import type { PublicLibraryFile, Student, UploadedFilePayload } from '@shared/types'
 import { ensureStudentDir, resolveInsideDataRoot, toPortableRelativePath } from './paths'
 
@@ -119,5 +119,31 @@ export function copyFilesToPublicLibrary(
     copyFileSync(src, destPath)
   }
 
+  return listPublicLibraryFiles(dataRootPath)
+}
+
+export function renamePublicLibraryFile(
+  dataRootPath: string,
+  relativePath: string,
+  newName: string
+): PublicLibraryFile[] {
+  const abs = resolveInsideDataRoot(dataRootPath, relativePath)
+  if (!existsSync(abs) || !statSync(abs).isFile()) {
+    throw new Error(`文件不存在：${relativePath}`)
+  }
+  const cleanName = sanitizeFileName(newName)
+  const targetDir = dirname(abs)
+  const dest = join(targetDir, cleanName)
+  if (dest.toLowerCase() !== abs.toLowerCase()) {
+    if (existsSync(dest)) {
+      throw new Error(`目标文件名已存在：${cleanName}`)
+    }
+    renameSync(abs, dest)
+  }
+  return listPublicLibraryFiles(dataRootPath)
+}
+
+export function deletePublicLibraryFile(dataRootPath: string, relativePath: string): PublicLibraryFile[] {
+  removeRelativeFileIfExists(dataRootPath, relativePath)
   return listPublicLibraryFiles(dataRootPath)
 }

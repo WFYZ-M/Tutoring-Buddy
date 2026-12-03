@@ -112,7 +112,7 @@ export function ScheduleView(): React.ReactElement {
 
       <div className="card-surface p-4 flex items-center gap-3 flex-wrap">
         <select
-          className="input-dark"
+          className="input-dark !w-auto min-w-[130px]"
           aria-label="按学生筛选"
           value={studentFilter}
           onChange={(e) => setStudentFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
@@ -123,7 +123,7 @@ export function ScheduleView(): React.ReactElement {
           ))}
         </select>
         <select
-          className="input-dark"
+          className="input-dark !w-auto min-w-[110px]"
           aria-label="按状态筛选"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as LessonStatus | 'all')}
@@ -219,7 +219,7 @@ export function ScheduleView(): React.ReactElement {
               </span>
               <span className={`pill ${STATUS_PILL[l.status]}`}>{STATUS_LABEL[l.status]}</span>
               <select
-                className="input-dark"
+                className="input-dark !w-auto min-w-[96px]"
                 aria-label="切换状态"
                 value={l.status}
                 onChange={(e) =>

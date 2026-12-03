@@ -17,6 +17,8 @@ export function LibraryView(): React.ReactElement {
   const [category, setCategory] = useState(CATEGORIES[0])
   const [filterCategory, setFilterCategory] = useState('all')
   const [localQuery, setLocalQuery] = useState('')
+  const [renamingPath, setRenamingPath] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +65,32 @@ export function LibraryView(): React.ReactElement {
     }
   }
 
+  const commitRename = async (relativePath: string): Promise<void> => {
+    if (!renameDraft.trim()) {
+      showToast('文件名不能为空')
+      return
+    }
+    try {
+      const updated = await window.tutorApi.renamePublicFile(relativePath, renameDraft.trim())
+      setFiles(updated)
+      setRenamingPath(null)
+      showToast('已重命名')
+    } catch (err) {
+      showToast(`重命名失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  const deleteFile = async (f: PublicLibraryFile): Promise<void> => {
+    if (!window.confirm(`确认从公共资料库删除本地文件「${f.name}」吗？`)) return
+    try {
+      const updated = await window.tutorApi.deletePublicFile(f.relative_path)
+      setFiles(updated)
+      showToast('已删除文件')
+    } catch (err) {
+      showToast(`删除失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <div>
@@ -72,9 +100,9 @@ export function LibraryView(): React.ReactElement {
         </p>
       </div>
 
-      <div className="card-surface p-4 flex items-center gap-2 flex-wrap">
+      <div className="card-surface p-4 flex items-center gap-2.5 flex-wrap">
         <input
-          className="input-dark"
+          className="input-dark !w-auto min-w-[160px]"
           list="libraryCategoryList"
           aria-label="导入分类"
           value={category}
@@ -108,7 +136,7 @@ export function LibraryView(): React.ReactElement {
             onChange={(e) => setLocalQuery(e.target.value)}
           />
           <select
-            className="input-dark"
+            className="input-dark !w-auto min-w-[130px]"
             aria-label="分类筛选"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
@@ -129,17 +157,55 @@ export function LibraryView(): React.ReactElement {
           shown.map((f) => (
             <div key={f.relative_path} className="card-inner p-3 flex items-center gap-2 flex-wrap">
               <span className="pill pill-accent">{f.category}</span>
-              <span className="text-sm flex-1 min-w-0 truncate" title={f.name}>{f.name}</span>
+              {renamingPath === f.relative_path ? (
+                <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                  <input
+                    className="input-dark text-xs flex-1"
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void commitRename(f.relative_path)
+                      if (e.key === 'Escape') setRenamingPath(null)
+                    }}
+                  />
+                  <button type="button" className="btn-primary py-1 px-2 text-xs" onClick={() => void commitRename(f.relative_path)}>
+                    保存
+                  </button>
+                  <button type="button" className="btn-ghost py-1 px-2 text-xs" onClick={() => setRenamingPath(null)}>
+                    取消
+                  </button>
+                </div>
+              ) : (
+                <span className="text-sm flex-1 min-w-0 truncate" title={f.name}>{f.name}</span>
+              )}
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{formatSize(f.sizeBytes)}</span>
               <span className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
                 {f.updatedAt.replace('T', ' ').slice(0, 16)}
               </span>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost py-1 px-2 text-xs"
                 onClick={() => void openPath(f.relative_path, (p) => window.tutorApi.openRelativeFile(p))}
               >
                 打开预览
+              </button>
+              <button
+                type="button"
+                className="btn-ghost py-1 px-2 text-xs"
+                onClick={() => {
+                  setRenamingPath(f.relative_path)
+                  setRenameDraft(f.name)
+                }}
+              >
+                重命名
+              </button>
+              <button
+                type="button"
+                className="btn-ghost py-1 px-2 text-xs"
+                style={{ color: 'var(--alert)' }}
+                onClick={() => void deleteFile(f)}
+              >
+                删除
               </button>
             </div>
           ))

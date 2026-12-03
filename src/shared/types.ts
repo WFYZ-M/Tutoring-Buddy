@@ -367,6 +367,8 @@ export interface TutorBuddyApi {
 
   listPublicFiles(): Promise<PublicLibraryFile[]>
   pickAndAddPublicFiles(category?: string): Promise<PublicLibraryFile[]>
+  renamePublicFile(relativePath: string, newName: string): Promise<PublicLibraryFile[]>
+  deletePublicFile(relativePath: string): Promise<PublicLibraryFile[]>
   listPrepNotes(): Promise<PrepNoteItem[]>
   savePrepNote(input: { id?: string; title: string; studentId?: number | null; content: string }): Promise<PrepNoteItem>
   deletePrepNote(id: string): Promise<void>

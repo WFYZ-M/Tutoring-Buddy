@@ -650,6 +650,7 @@
       background-clip: padding-box;
     }
 
+    @layer components {
     .card-surface {
       background: var(--bg-card);
       backdrop-filter: var(--card-blur);
@@ -846,6 +847,7 @@
     .toast.show {
       opacity: 1;
       transform: translateY(0);
+    }
     }
 
     @media (max-width: 820px) {

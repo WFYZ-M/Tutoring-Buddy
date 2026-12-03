@@ -112,6 +112,7 @@ export function PrepEditorView(): React.ReactElement {
   const [studentId, setStudentId] = useState<number | null>(null)
   const [content, setContent] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
 
   const open = useCallback((n: PrepNoteItem | null) => {
     setCurrentId(n?.id)
@@ -186,6 +187,87 @@ export function PrepEditorView(): React.ReactElement {
     }
   }
 
+  const importLocalTextFiles = async (fileList: FileList | File[]): Promise<void> => {
+    const arr = Array.from(fileList)
+    if (arr.length === 0) return
+
+    const textExts = ['.md', '.markdown', '.txt', '.csv', '.json']
+    const textFiles: File[] = []
+    const binaryFiles: File[] = []
+    for (const f of arr) {
+      const lower = f.name.toLowerCase()
+      if (textExts.some((ext) => lower.endsWith(ext))) textFiles.push(f)
+      else binaryFiles.push(f)
+    }
+
+    if (textFiles.length > 0) {
+      const first = textFiles[0]
+      const text = await first.text()
+      const stem = first.name.replace(/\.[^.]+$/, '')
+      if (!title.trim()) setTitle(stem)
+      setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text))
+      setDirty(true)
+      showToast(`已导入本地文稿：${first.name}`)
+    }
+
+    if (binaryFiles.length > 0) {
+      if (studentId) {
+        const payloads = await Promise.all(
+          binaryFiles.map(
+            (file) =>
+              new Promise<{ name: string; base64: string }>((resolve, reject) => {
+                const reader = new FileReader()
+                reader.onload = () => resolve({ name: file.name, base64: String(reader.result || '') })
+                reader.onerror = () => reject(reader.error || new Error('读取文件失败'))
+                reader.readAsDataURL(file)
+              })
+          )
+        )
+        const archived = await window.tutorApi.archiveUploadedStudentFiles({
+          studentId,
+          category: 'handout',
+          files: payloads
+        })
+        await refreshActiveStudent()
+        const refs = archived.map((m) => `- 📎 附件：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
+        setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
+        setDirty(true)
+        showToast(`已上传并归档 ${archived.length} 个本地附件`)
+      } else {
+        showToast('非文本附件请先在上方选择关联学生，或点击「上传附件」归档至公共资料库')
+      }
+    }
+  }
+
+  const uploadAttachments = async (): Promise<void> => {
+    try {
+      if (studentId) {
+        const archived = await window.tutorApi.pickAndArchiveStudentFiles({
+          studentId,
+          category: 'handout',
+          note: title.trim() ? `备课教案：${title.trim()}` : undefined
+        })
+        if (archived.length === 0) return
+        await refreshActiveStudent()
+        const refs = archived.map((m) => `- 📎 附件：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
+        setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
+        setDirty(true)
+        showToast(`已上传 ${archived.length} 份资料至学生目录并写入教案`)
+      } else {
+        const before = new Set((await window.tutorApi.listPublicFiles()).map((f) => f.relative_path))
+        const after = await window.tutorApi.pickAndAddPublicFiles('备课附件')
+        const added = after.filter((f) => !before.has(f.relative_path))
+        if (added.length === 0) return
+        const refs = added.map((f) => `- 📎 公共附件：**${f.name}**（\`${f.relative_path}\`）`).join('\n')
+        setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
+        setDirty(true)
+        showToast(`已上传 ${added.length} 份附件至公共资料库并写入教案`)
+      }
+    } catch (err) {
+      showToast(`上传失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   const bound = useMemo(() => students.find((s) => s.id === studentId), [students, studentId])
 
   return (
@@ -199,7 +281,7 @@ export function PrepEditorView(): React.ReactElement {
 
       <div className="card-surface p-4 flex items-center gap-2 flex-wrap">
         <select
-          className="input-dark"
+          className="input-dark !w-auto min-w-[180px]"
           aria-label="选择教案"
           value={currentId ?? ''}
           onChange={(e) => {
@@ -230,8 +312,25 @@ export function PrepEditorView(): React.ReactElement {
         >
           删除教案
         </button>
+        <label className="btn-ghost cursor-pointer">
+          📥 导入本地 MD/TXT
+          <input
+            type="file"
+            className="hidden"
+            accept=".md,.markdown,.txt"
+            onChange={(e) => {
+              if (e.target.files?.length) {
+                void importLocalTextFiles(e.target.files)
+              }
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <button type="button" className="btn-ghost" onClick={() => void uploadAttachments()}>
+          📎 本地上传附件
+        </button>
         <select
-          className="input-dark ml-auto"
+          className="input-dark !w-auto min-w-[140px] ml-auto"
           aria-label="关联学生"
           value={studentId ?? ''}
           onChange={(e) => {
@@ -246,7 +345,22 @@ export function PrepEditorView(): React.ReactElement {
         </select>
       </div>
 
-      <div className="card-surface p-4 space-y-3">
+      <div
+        className="card-surface p-4 space-y-3"
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragOver(true)
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragOver(false)
+          if (e.dataTransfer.files?.length) {
+            void importLocalTextFiles(e.dataTransfer.files)
+          }
+        }}
+        style={dragOver ? { outline: '2px dashed var(--accent)', outlineOffset: 2 } : undefined}
+      >
         <input
           className="input-dark w-full"
           aria-label="教案标题"

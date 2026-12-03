@@ -21,8 +21,10 @@ import { TutorDatabase } from './db'
 import {
   copyFilesToPublicLibrary,
   copyFilesToStudentFolder,
+  deletePublicLibraryFile,
   listPublicLibraryFiles,
   removeRelativeFileIfExists,
+  renamePublicLibraryFile,
   writeUploadedFilesToStudentFolder
 } from './files'
 import { generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } from './llm'
@@ -313,6 +315,12 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
     }
     return copyFilesToPublicLibrary(ctx.getDataRoot().dataRootPath, res.filePaths, category)
   })
+  ipcMain.handle('tb:renamePublicFile', (_e, relativePath: string, newName: string) =>
+    renamePublicLibraryFile(ctx.getDataRoot().dataRootPath, relativePath, newName)
+  )
+  ipcMain.handle('tb:deletePublicFile', (_e, relativePath: string) =>
+    deletePublicLibraryFile(ctx.getDataRoot().dataRootPath, relativePath)
+  )
 
   ipcMain.handle('tb:listPrepNotes', () => ctx.getDb().listPrepNotes())
   ipcMain.handle(

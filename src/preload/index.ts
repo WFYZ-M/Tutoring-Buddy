@@ -50,6 +50,9 @@ const tutorApi: TutorBuddyApi = {
 
   listPublicFiles: () => ipcRenderer.invoke('tb:listPublicFiles'),
   pickAndAddPublicFiles: (category) => ipcRenderer.invoke('tb:pickAndAddPublicFiles', category),
+  renamePublicFile: (relativePath, newName) =>
+    ipcRenderer.invoke('tb:renamePublicFile', relativePath, newName),
+  deletePublicFile: (relativePath) => ipcRenderer.invoke('tb:deletePublicFile', relativePath),
   listPrepNotes: () => ipcRenderer.invoke('tb:listPrepNotes'),
   savePrepNote: (input) => ipcRenderer.invoke('tb:savePrepNote', input),
   deletePrepNote: (id) => ipcRenderer.invoke('tb:deletePrepNote', id)
