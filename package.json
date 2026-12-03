@@ -11,6 +11,7 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "smoke": "electron-vite build && node scripts/run-smoke.cjs",
     "pack:win": "electron-vite build && electron-builder --win --dir",
     "dist:win": "electron-vite build && electron-builder --win"
   },
