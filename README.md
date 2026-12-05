@@ -87,12 +87,14 @@ v1.2.0.1 主要能力：
 ### 移动端
 
 - **iPhone / iPad（PWA 在线免部署直接使用）**：用 Safari 打开在线版 **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)**，点击底部「分享 → 添加到主屏幕」即可变成全屏 App；所有学生数据仅保存在你自己的手机浏览器本地（IndexedDB），断网也能打开使用。可通过「设置 → 数据与隐私」与电脑版用 `.json` 备份互导数据。
-- **Android（Capacitor）**：
-  ```bash
-  pnpm mobile:build     # 构建前端并同步到 android/ 工程（npx cap sync）
-  pnpm mobile:android   # 用 Android Studio 打开工程，连接设备后运行或打包 APK
-  ```
-  首次需执行 `npx cap add android` 生成原生工程（`android/` 中的构建产物与 `local.properties` 已被 `.gitignore` 忽略）。
+- **Android（PWA 免安装，或原生 APK）**：
+  - **最简单**：用 Chrome / Edge 打开在线版 **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)** → 右上角菜单 `⋮` →「安装应用 / 添加到主屏幕」，即可离线使用。
+  - **原生 APK**：仓库已配置 GitHub Actions 云端自动构建（[`.github/workflows/build-android.yml`](./.github/workflows/build-android.yml)），可在仓库 **Actions → Build Android APK** 下载构建好的 `.apk` 产物；如需本地构建：
+    ```bash
+    pnpm mobile:build     # 构建前端并同步到 android/ 工程（npx cap sync）
+    pnpm mobile:android   # 用 Android Studio 打开工程，连接设备后运行或打包 APK
+    ```
+    首次本地构建需先执行一次 `npx cap add android` 生成原生工程（`android/` 中的构建产物与 `local.properties` 已被 `.gitignore` 忽略）。
 
 ### 界面截图
 
@@ -212,12 +214,14 @@ Pick a mode under **Settings → Cloud Sync** (default: **This device only**):
 ### Mobile
 
 - **iPhone / iPad (PWA — ready to use online)**: Open **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)** in Safari and tap **Share → Add to Home Screen**. The service worker caches the app shell for offline use, and all data stays private in your own device's IndexedDB. Transfer data with the desktop app via `.json` backup export/import under **Settings → Data & Privacy**.
-- **Android (Capacitor)**
-  ```bash
-  pnpm mobile:build     # build the renderer and sync it into android/ (npx cap sync)
-  pnpm mobile:android   # open the project in Android Studio to run or build an APK
-  ```
-  Run `npx cap add android` once to generate the native project (Android build outputs and `local.properties` are git-ignored).
+- **Android (PWA or Native APK)**:
+  - **Easiest (PWA)**: Open **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)** in Chrome / Edge and tap **Install app / Add to Home screen**.
+  - **Native APK**: GitHub Actions ([`.github/workflows/build-android.yml`](./.github/workflows/build-android.yml)) builds an installable `.apk` artifact under **Actions → Build Android APK**. To build locally:
+    ```bash
+    pnpm mobile:build     # build the renderer and sync it into android/ (npx cap sync)
+    pnpm mobile:android   # open the project in Android Studio to run or build an APK
+    ```
+    Run `npx cap add android` once locally to generate the native project (Android build outputs and `local.properties` are git-ignored).
 
 ### Screenshots
 
