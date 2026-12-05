@@ -11,6 +11,8 @@ export interface ThemeOption {
 
 export interface ThemeGroup {
   label: string
+  labelZh?: string
+  labelEn?: string
   items: ThemeOption[]
 }
 
@@ -50,6 +52,25 @@ export const THEME_GROUPS: ThemeGroup[] = [
     items: [
       { id: 'warm', name: '暖灯夜间风', nameEn: 'Warm Lamp Dark', pair: '#1C1B19 → #D4A359', grad: 'linear-gradient(135deg, #1C1B19, #D4A359)', isDark: true },
       { id: 'prism', name: '光学黑曜石', nameEn: 'Obsidian Prism', pair: '#09090B → #8B5CF6', grad: 'linear-gradient(135deg, #09090B, #8B5CF6)', isDark: true }
+    ]
+  },
+  {
+    label: 'Guofeng & Contrast',
+    labelZh: '国风与经典撞色',
+    labelEn: 'Guofeng & Contrast',
+    items: [
+      { id: 'd01', name: '暗炭薄荷', nameEn: 'Charcoal Mint', pair: '#1C1C1E · #1EF5F0', grad: 'linear-gradient(135deg, #1C1C1E, #1EF5F0)', isDark: true },
+      { id: 'd02', name: '甜酷粉×炭黑', nameEn: 'Sweet Pink Charcoal', pair: '#141414 · #E4397E', grad: 'linear-gradient(135deg, #141414, #E4397E)', isDark: true },
+      { id: 'd03', name: '子夜炭黑×宵蓝', nameEn: 'Midnight Indigo', pair: '#0B0C10 · #636AFF', grad: 'linear-gradient(135deg, #0B0C10, #636AFF)', isDark: true },
+      { id: 'c01', name: '山茶红×薄荷青', nameEn: 'Camellia Mint', pair: '#C92248 · #FD446A', grad: 'linear-gradient(135deg, #C92248, #FD446A)' },
+      { id: 'c02', name: '榴红×蜜杏', nameEn: 'Pomegranate Apricot', pair: '#C11735 · #FED8B9', grad: 'linear-gradient(135deg, #C11735, #FED8B9)' },
+      { id: 'c03', name: '星澜紫×桃绯', nameEn: 'Starlight Peach', pair: '#4C52D8 · #F08094', grad: 'linear-gradient(135deg, #4C52D8, #F08094)' },
+      { id: 'c04', name: '落日橘×普鲁士蓝', nameEn: 'Sunset Prussian', pair: '#003155 · #FF5A1F', grad: 'linear-gradient(135deg, #003155, #FF5A1F)' },
+      { id: 'c05', name: '胭脂红×卡其棕', nameEn: 'Rouge Khaki', pair: '#523B2B · #E03A20', grad: 'linear-gradient(135deg, #523B2B, #E03A20)' },
+      { id: 'c06', name: '魏紫×康乃馨粉', nameEn: 'Peony Purple Pink', pair: '#7E1671 · #EC79A4', grad: 'linear-gradient(135deg, #7E1671, #EC79A4)' },
+      { id: 'c07', name: '枸枢红×浅峰青', nameEn: 'Crimson Celadon', pair: '#2F5D53 · #C82B2B', grad: 'linear-gradient(135deg, #2F5D53, #C82B2B)' },
+      { id: 'c08', name: '石榴红×薄纱粉', nameEn: 'Garnet Gossamer', pair: '#C42F38 · #F8B9C4', grad: 'linear-gradient(135deg, #C42F38, #F8B9C4)' },
+      { id: 'c09', name: '葛巾紫×鹅黄', nameEn: 'Wisteria Goose-Yellow', pair: '#7E2065 · #FFF143', grad: 'linear-gradient(135deg, #7E2065, #FFF143)' }
     ]
   }
 ]

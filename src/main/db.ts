@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { ALL_THEMES } from '@shared/themes'
 import type {
   ApiProfile,
   Assessment,
+  BuddyEdge,
+  BuddyMode,
   CreateAssessmentInput,
   CreateLedgerEntryInput,
   CreateLessonInput,
@@ -32,6 +35,9 @@ import type {
 import { ensureStudentDir, getStudentFolderRelative } from './paths'
 
 const VALID_QUADRANTS: QuadrantId[] = ['profile', 'teaching', 'finance', 'reminders']
+const VALID_BUDDY_EDGES: BuddyEdge[] = ['left', 'right', 'top', 'bottom']
+const VALID_BUDDY_MODES: BuddyMode[] = ['turtle', 'piggy', 'duo', 'off']
+const VALID_THEME_IDS = new Set(ALL_THEMES.map((theme) => theme.id))
 
 function normalizeSlotOrder(raw: unknown): QuadrantId[] {
   if (!Array.isArray(raw)) return [...VALID_QUADRANTS]
@@ -52,7 +58,15 @@ const DEFAULT_SETTINGS: UiSettings = {
   slotOrder: ['profile', 'teaching', 'finance', 'reminders'],
   showPaletteBar: false,
   hideMoney: false,
-  activeStudentId: null
+  activeStudentId: null,
+  showOrnaments: true,
+  buddyMode: 'turtle',
+  buddyHoverStand: true,
+  buddySnapEnabled: true,
+  buddyEventReaction: true,
+  buddyNapEnabled: true,
+  buddyAnchor: { edge: 'right', ratio: 0.85 },
+  buddySnoozeUntil: null
 }
 
 function parseJsonArray(raw: string | null | undefined): string[] {
@@ -165,7 +179,7 @@ export class TutorDatabase {
       const clampedScale = Math.round(Math.min(1.25, Math.max(0.85, Number(parsed.uiScale ?? 1))) * 100) / 100
       const clampedWidth = Math.round(Math.min(340, Math.max(170, Number(parsed.sidebarWidth ?? 208))))
       return {
-        theme: parsed.theme || DEFAULT_SETTINGS.theme,
+        theme: typeof parsed.theme === 'string' && VALID_THEME_IDS.has(parsed.theme as UiSettings['theme']) ? parsed.theme as UiSettings['theme'] : DEFAULT_SETTINGS.theme,
         uiScale: Number.isFinite(clampedScale) ? clampedScale : 1.0,
         sidebarWidth: Number.isFinite(clampedWidth) ? clampedWidth : 208,
         sidebarCollapsed: Boolean(parsed.sidebarCollapsed ?? false),
@@ -173,7 +187,17 @@ export class TutorDatabase {
         slotOrder: normalizeSlotOrder(parsed.slotOrder),
         showPaletteBar: parsed.showPaletteBar ?? false,
         hideMoney: parsed.hideMoney ?? false,
-        activeStudentId: parsed.activeStudentId ?? null
+        activeStudentId: parsed.activeStudentId ?? null,
+        showOrnaments: typeof parsed.showOrnaments === 'boolean' ? parsed.showOrnaments : DEFAULT_SETTINGS.showOrnaments,
+        buddyMode: VALID_BUDDY_MODES.includes(parsed.buddyMode as BuddyMode) ? parsed.buddyMode as BuddyMode : DEFAULT_SETTINGS.buddyMode,
+        buddyHoverStand: typeof parsed.buddyHoverStand === 'boolean' ? parsed.buddyHoverStand : DEFAULT_SETTINGS.buddyHoverStand,
+        buddySnapEnabled: typeof parsed.buddySnapEnabled === 'boolean' ? parsed.buddySnapEnabled : DEFAULT_SETTINGS.buddySnapEnabled,
+        buddyEventReaction: typeof parsed.buddyEventReaction === 'boolean' ? parsed.buddyEventReaction : DEFAULT_SETTINGS.buddyEventReaction,
+        buddyNapEnabled: typeof parsed.buddyNapEnabled === 'boolean' ? parsed.buddyNapEnabled : DEFAULT_SETTINGS.buddyNapEnabled,
+        buddyAnchor: parsed.buddyAnchor && typeof parsed.buddyAnchor === 'object' && VALID_BUDDY_EDGES.includes(parsed.buddyAnchor.edge) && Number.isFinite(parsed.buddyAnchor.ratio)
+          ? { edge: parsed.buddyAnchor.edge, ratio: Math.min(0.95, Math.max(0.05, parsed.buddyAnchor.ratio)) }
+          : DEFAULT_SETTINGS.buddyAnchor,
+        buddySnoozeUntil: typeof parsed.buddySnoozeUntil === 'number' && Number.isFinite(parsed.buddySnoozeUntil) && parsed.buddySnoozeUntil >= 0 ? parsed.buddySnoozeUntil : null
       }
     } catch {
       return { ...DEFAULT_SETTINGS }
@@ -188,6 +212,15 @@ export class TutorDatabase {
     next.uiScale = Math.round(Math.min(1.25, Math.max(0.85, Number(next.uiScale))) * 100) / 100
     next.sidebarWidth = Math.round(Math.min(340, Math.max(170, Number(next.sidebarWidth))))
     next.slotOrder = normalizeSlotOrder(next.slotOrder)
+    if (!VALID_THEME_IDS.has(next.theme)) next.theme = DEFAULT_SETTINGS.theme
+    if (!VALID_BUDDY_MODES.includes(next.buddyMode)) next.buddyMode = DEFAULT_SETTINGS.buddyMode
+    for (const key of ['showOrnaments', 'buddyHoverStand', 'buddySnapEnabled', 'buddyEventReaction', 'buddyNapEnabled'] as const) {
+      if (typeof next[key] !== 'boolean') next[key] = DEFAULT_SETTINGS[key]
+    }
+    next.buddyAnchor = next.buddyAnchor && VALID_BUDDY_EDGES.includes(next.buddyAnchor.edge) && Number.isFinite(next.buddyAnchor.ratio)
+      ? { edge: next.buddyAnchor.edge, ratio: Math.min(0.95, Math.max(0.05, next.buddyAnchor.ratio)) }
+      : { ...DEFAULT_SETTINGS.buddyAnchor }
+    if (typeof next.buddySnoozeUntil !== 'number' || !Number.isFinite(next.buddySnoozeUntil) || next.buddySnoozeUntil < 0) next.buddySnoozeUntil = null
     this.setSettingRaw('ui_settings', JSON.stringify(next))
     return next
   }
