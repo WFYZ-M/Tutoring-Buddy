@@ -2,8 +2,12 @@
   "name": "Tutoring Buddy",
   "short_name": "TutorBuddy",
   "description": "Local-first personal tutoring workspace",
+  "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
+  "lang": "zh-CN",
   "background_color": "#F7F6F3",
   "theme_color": "#5B7A69",
   "icons": [
