@@ -71,7 +71,7 @@ export function TopTitleBar(): React.ReactElement {
 
       <div className="flex-1 max-w-md hidden sm:flex items-center relative">
         <span
-          className="absolute left-3 pointer-events-none inline-flex"
+          className="titlebar-search-icon absolute left-3 pointer-events-none inline-flex"
           style={{ color: 'var(--text-muted)' }}
         >
           <SearchIcon size={14} />
@@ -98,8 +98,8 @@ export function TopTitleBar(): React.ReactElement {
           </button>
         ) : null}
         <span
-          className="absolute right-2.5 text-[11px] px-1.5 py-0.5 rounded pointer-events-none tabular-nums"
-          style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}
+          className="titlebar-kbd absolute right-2.5 text-[11px] px-1.5 py-0.5 rounded pointer-events-none tabular-nums"
+          style={{ background: 'var(--bg-hover)', color: 'var(--text-secondary)' }}
         >
           Ctrl+K
         </span>

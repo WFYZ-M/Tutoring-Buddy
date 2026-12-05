@@ -35,11 +35,11 @@ const SPRITE_STATES: BuddyEventType[] = [
   'remind',
   'sleep'
 ]
-const SINGLE_SIZE = 'clamp(3.25rem, 5.2vw, 4.25rem)'
-const DUO_SIZE = '2.55rem'
-const DUO_MAX_WIDTH = '5.5rem'
+const SINGLE_SIZE = 'clamp(2.5rem, 3.8vw, 3.15rem)'
+const DUO_SIZE = '2.2rem'
+const DUO_MAX_WIDTH = '5.2rem'
 const POPOVER_WIDTH_REM = 13.5
-const SAFE_GAP = 12
+const SAFE_GAP = 8
 const DRAG_TOLERANCE = 4
 const NAP_NIGHT_MS = 3 * 60_000
 const NAP_DAY_MS = 15 * 60_000
@@ -93,7 +93,7 @@ function measureSafeBox(): SafeBox {
 
   const top = Math.max(titlebar?.bottom ?? 0, header?.bottom ?? 0, dock?.bottom ?? 0, 48) + SAFE_GAP
   const left = Math.max(sidebar?.right ?? 0, 0) + SAFE_GAP
-  const right = Math.max(left + 48, vw - SAFE_GAP)
+  const right = Math.max(left + 48, vw - 22)
   const bottomEdge = notes ? notes.top : vh
   const bottom = Math.max(top + 48, Math.min(vh - SAFE_GAP, bottomEdge - SAFE_GAP))
   return { top, left, right, bottom }
@@ -151,10 +151,11 @@ function BuddySprite({
       style={{
         width: '100%',
         height: '100%',
-        objectFit: 'contain',
+        objectFit: 'cover',
         display: 'block',
         userSelect: 'none',
-        pointerEvents: 'none'
+        pointerEvents: 'none',
+        borderRadius: '9999px'
       }}
     />
   )
@@ -516,6 +517,11 @@ export function BuddyCompanion(): React.ReactElement | null {
                 display: 'block',
                 width: duo ? DUO_SIZE : '100%',
                 height: duo ? DUO_SIZE : '100%',
+                borderRadius: '9999px',
+                overflow: 'hidden',
+                border: '2px solid var(--accent-border)',
+                background: 'var(--bg-card)',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
                 transform: duo && role === 'piggy' ? 'translateY(0.1rem)' : undefined
               }}
             >
