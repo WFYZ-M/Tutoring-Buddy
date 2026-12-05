@@ -36,7 +36,27 @@ v1.2.0.1 主要能力：
 | `TutoringBuddy_v1.2.0.1_Windows_x64.zip`（如提供） | 免解压目录版，解压后运行 `Tutoring Buddy.exe` |
 
 - 个人开发版本未附带商业数字签名，首次运行若出现「Windows 已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
+- 请勿直接在压缩包内双击运行，以免每次解压到临时目录导致数据无法保留。
 - 数据默认保存在程序同级的 `TutorDesk/` 目录（可在「设置 → 数据与隐私」中迁移），整目录复制即可备份或换机。
+
+### 使用说明
+
+详细图文说明也可参阅 [`docs/Tutoring_Buddy_使用说明.md`](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)。
+
+1. **首次启动与演示数据**：首次打开会自动生成 3 位脱敏演示学生（`S001 张小明` 等），方便直接体验全部功能；正式使用时可直接在左侧栏新建或删除学生（删除学生记录默认保留磁盘上的物理文件）。
+2. **学生档案与 Focus Stage 专注舞台**：
+   - 学生主页采用四象限布局：**档案与画像**、**教学与学情**（含成绩折线图、授课日历、薄弱分析、备课资料 4 个子标签）、**收支记录**、**备注提醒**。
+   - 点击任意象限卡片即可放大进入专注舞台，按 `Esc` 逐级退出；拖拽象限标题栏的 `⋮⋮` 手柄可互换象限位置并自动保存。
+   - 底部「随手记」抽屉支持随时记录 `课堂灵感 / 学生状态 / 家长反馈 / 随想`，与顶部「全部展开 / 全部收起」联动。
+3. **排课课消与自动记账**：录入或完成课时时填写应收费用，系统会自动在收支账本生成对应收入流水；点击「设置 → 数据与隐私 → 财务隐私遮罩」可将金额显示为 `¥ ••••`，方便家长在旁时保护隐私。
+4. **错题归档与组卷**：上传试卷/错题图片或文档到学生目录，可在「待攻克 → 巩固中 → 已掌握」间循环切换状态，勾选多道错题一键生成 Markdown 复习清单。
+5. **公共资料库、备课编辑器与个人简历**：支持按分类管理通用真题讲义、左右分栏实时预览 Markdown 教案（支持拖入附件归档），以及一键复制脱敏纯文本家教简历。
+6. **本地备份与恢复**：在「设置 → 数据与隐私」点击「导出本地备份」生成 `.json` 快照（不含 API Key 与同步凭据）；换机或恢复时点击「导入并智能合并」，按记录唯一 ID 与更新时间无损合并，不会覆盖更新的本地数据。
+7. **外观、小宠与常用快捷键**：在「设置」中可切换 **34 套主题**、**85%～125% 缩放**、**简体中文 / English** 与 **BuddyCompanion 桌面小宠**（小乌龟 / 小猪 / 双宠 / 关闭）。常用快捷键：
+   - `Ctrl + K`：聚焦全局搜索
+   - `Ctrl + B`：收起 / 展开左侧导航栏
+   - `Ctrl + =` / `Ctrl + -` / `Ctrl + 0`：放大 / 缩小 / 重置界面缩放
+   - `Esc`：逐级退出专注舞台
 
 ### AI 模型配置
 
@@ -143,7 +163,21 @@ Grab the latest build from the **[Releases page](https://github.com/WFYZ-M/Tutor
 | `TutoringBuddy_v1.2.0.1_Windows_x64.zip` (if provided) | Unpacked folder build — extract and run `Tutoring Buddy.exe` |
 
 - Builds are not commercially code-signed. If SmartScreen shows "Windows protected your PC", choose **More info → Run anyway**.
+- Do not launch the executable directly from inside a ZIP preview window; extract it to a fixed folder so `TutorDesk/` persists across launches.
 - Data is stored in `TutorDesk/` next to the executable by default (relocatable under **Settings → Data & Privacy**); copy the folder to back up or move to a new PC.
+
+### Usage Guide
+
+1. **First Launch & Demo Data**: On first launch, 3 anonymised demo students (`S001 张小明`, etc.) are seeded so you can explore every view immediately. Add or remove students from the left sidebar at any time (deleting a student keeps physical files on disk).
+2. **Student Workspace & Focus Stage**:
+   - Each student profile uses a four-quadrant layout: **Profile & Persona**, **Teaching & Progress** (scores line chart, lesson calendar, weakness reports, materials), **Ledger**, and **Reminders**.
+   - Click any quadrant to expand it into the Focus Stage and press `Esc` to step back; drag the `⋮⋮` header handle to reorder quadrants (persisted automatically).
+   - Use the bottom **Quick Notes** drawer to jot down class ideas, student status, or parent feedback anytime.
+3. **Scheduling & Auto-Ledger**: Recording a completed lesson with a fee automatically creates an income entry in the student's ledger. Toggle **Settings → Data & Privacy → Financial Privacy** to mask monetary amounts as `¥ ••••` when sharing your screen.
+4. **Mistake Tracking & Review Sheets**: Archive test papers or mistake photos per student, cycle mastery status (`Unmastered → Reviewing → Mastered`), and select items to generate an editable Markdown review sheet.
+5. **Library, Prep Editor & Resume**: Manage shared handouts by category, write split-pane Markdown lesson plans with drag-and-drop file attachments, and copy a formatted plain-text tutor resume in one click.
+6. **Local Backup & Restore**: Under **Settings → Data & Privacy**, export a `.json` snapshot (API keys and sync credentials are always excluded) or import a backup with smart timestamp-based merging.
+7. **Appearance, Buddy & Shortcuts**: Switch between **34 themes**, **85%–125% UI zoom**, **Simplified Chinese / English**, and **BuddyCompanion** modes under **Settings**. Shortcuts: `Ctrl+K` (global search), `Ctrl+B` (toggle sidebar), `Ctrl+=` / `-` / `0` (zoom), `Esc` (exit Focus Stage).
 
 ### AI model configuration
 
