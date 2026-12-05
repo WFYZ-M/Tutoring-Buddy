@@ -94,13 +94,12 @@ const SECTIONS: SectionMeta[] = [
     Icon: CloudIcon,
     zh: '云同步',
     en: 'Cloud Sync',
-    descZh: '多设备同步（预览，暂未启用）。',
-    descEn: 'Multi-device sync (preview, not enabled yet).',
-    preview: true,
-    kw: 'cloud sync webdav s3 backup 云 同步 备份 自托管 preview 预览',
+    descZh: '坚果云 WebDAV 与 Supabase 多设备加密同步。',
+    descEn: 'Multi-device encrypted sync via WebDAV (Nutstore) or Supabase.',
+    kw: 'cloud sync webdav supabase backup nutstore 云 同步 备份 坚果云',
     items: [
-      { zh: '同步方式', en: 'Sync Mode', kw: 'webdav s3 self-hosted 本机 自托管' },
-      { zh: '同步服务配置', en: 'Sync Endpoint & Interval', kw: 'endpoint bucket path interval 地址 间隔 存储桶' }
+      { zh: '同步方式', en: 'Sync Mode', kw: 'webdav supabase none 本机 坚果云' },
+      { zh: '同步服务配置', en: 'Sync Endpoint & Credentials', kw: 'endpoint bucket path url key 地址 存储桶' }
     ]
   },
   {
@@ -108,11 +107,12 @@ const SECTIONS: SectionMeta[] = [
     Icon: DatabaseIcon,
     zh: '数据与隐私',
     en: 'Data & Privacy',
-    descZh: '本地数据目录、财务隐私遮罩与快捷调色条。',
-    descEn: 'Local data folder, financial privacy and quick palette bar.',
-    kw: 'data privacy folder directory money ledger hide 数据 隐私 目录 文件夹 财务 记账 遮罩 金额',
+    descZh: '本地数据目录、备份导出恢复、财务隐私遮罩与调色条。',
+    descEn: 'Local data folder, backup export/import, financial privacy and quick palette bar.',
+    kw: 'data privacy folder directory backup export import money ledger hide 数据 隐私 目录 备份 导出 导入 财务 记账 遮罩 金额',
     items: [
       { zh: '本地数据目录（TutorDesk）', en: 'Local Data Directory', kw: 'tutordesk explorer folder 资源管理器 切换 打开' },
+      { zh: '本地数据备份与恢复', en: 'Local Backup & Restore', kw: 'backup export import json 备份 导出 恢复 合并' },
       { zh: '财务隐私遮罩', en: 'Financial Privacy', kw: 'hide money mask 金额 隐藏 遮罩 ¥' },
       { zh: '快捷主题调色条', en: 'Quick Palette Bar', kw: 'palette bar 调色条 快速切换' }
     ]
@@ -122,12 +122,12 @@ const SECTIONS: SectionMeta[] = [
     Icon: InfoIcon,
     zh: '关于与快捷键',
     en: 'About & Shortcuts',
-    descZh: '版本信息、更新检查（预览）与快捷键速查。',
-    descEn: 'Version info, update check (preview) and shortcut cheat sheet.',
+    descZh: '版本信息、GitHub Releases 更新检查与快捷键速查。',
+    descEn: 'Version info, GitHub Releases update check and shortcut cheat sheet.',
     kw: 'about version update shortcut keyboard hotkey 关于 版本 更新 快捷键 键盘',
     items: [
       { zh: '应用版本', en: 'App Version', kw: 'version 版本号' },
-      { zh: '检查更新', en: 'Check for Updates', kw: 'update upgrade 更新 升级 preview 预览' },
+      { zh: '检查更新', en: 'Check for Updates', kw: 'update upgrade github release 更新 升级' },
       { zh: '快捷键速查', en: 'Keyboard Shortcuts', kw: 'ctrl esc zoom focus stage 缩放 专注 象限 拖拽' }
     ]
   }
