@@ -14,7 +14,10 @@ import type {
   SaveApiProfileInput,
   SaveResumeInput,
   SaveSyncCredentialsInput,
+  SyncMode,
+  SyncRunResult,
   SyncSnapshot,
+  SyncTestResult,
   SaveWeaknessReportInput,
   UiSettings,
   UpdateStudentInput,
@@ -32,11 +35,84 @@ import {
 } from './files'
 import { generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } from './llm'
 import { ensureTutorDeskDirs, resolveInsideDataRoot, saveCustomDataRootPath } from './paths'
+import { syncWithWebDav, testWebDavConnection } from './sync/webdavSync'
+import { syncWithSupabase, testSupabaseConnection } from './sync/supabaseSync'
 
 export interface AppRuntimeContext {
   getDb(): TutorDatabase
   getDataRoot(): DataRootInfo
   switchDataRoot(nextRootPath: string): DataRootInfo
+}
+
+const SYNC_INITIAL_DELAY_MS = 5_000
+const SYNC_INTERVAL_MS = 15 * 60_000
+let syncInitialTimer: ReturnType<typeof setTimeout> | null = null
+let syncIntervalTimer: ReturnType<typeof setInterval> | null = null
+let syncInFlight = false
+
+function unrefTimer(timer: ReturnType<typeof setTimeout> | ReturnType<typeof setInterval> | null): void {
+  ;(timer as unknown as { unref?: () => void } | null)?.unref?.()
+}
+
+/** Safely clear both the delayed first run and the recurring interval (never double-schedules). */
+export function stopSyncScheduler(): void {
+  if (syncInitialTimer) clearTimeout(syncInitialTimer)
+  if (syncIntervalTimer) clearInterval(syncIntervalTimer)
+  syncInitialTimer = null
+  syncIntervalTimer = null
+}
+
+async function performSync(ctx: AppRuntimeContext, mode: SyncMode): Promise<SyncRunResult> {
+  const db = ctx.getDb()
+  const dataRootPath = ctx.getDataRoot().dataRootPath
+  if (mode === 'webdav') return syncWithWebDav(db, dataRootPath)
+  if (mode === 'supabase') return syncWithSupabase(db, dataRootPath)
+  return {
+    ok: false,
+    mode,
+    syncedAt: new Date().toISOString(),
+    inserted: 0,
+    updated: 0,
+    conflicts: 0,
+    filesUploaded: 0,
+    filesDownloaded: 0,
+    message: '尚未启用云同步'
+  }
+}
+
+function runScheduledSync(ctx: AppRuntimeContext): void {
+  if (syncInFlight) return
+  let mode: SyncMode
+  try {
+    mode = ctx.getDb().getSettings().syncMode
+  } catch {
+    return
+  }
+  if (mode === 'none') return
+  syncInFlight = true
+  void performSync(ctx, mode)
+    .catch(() => {
+      // Engines already persist lastSyncStatus; a failed background sync must stay silent.
+    })
+    .finally(() => {
+      syncInFlight = false
+    })
+}
+
+/** Start (or restart) background sync for the active mode. Safe to call repeatedly. */
+export function restartSyncScheduler(ctx: AppRuntimeContext): void {
+  stopSyncScheduler()
+  let mode: SyncMode
+  try {
+    mode = ctx.getDb().getSettings().syncMode
+  } catch {
+    return
+  }
+  if (mode === 'none') return
+  syncInitialTimer = setTimeout(() => runScheduledSync(ctx), SYNC_INITIAL_DELAY_MS)
+  syncIntervalTimer = setInterval(() => runScheduledSync(ctx), SYNC_INTERVAL_MS)
+  unrefTimer(syncInitialTimer)
+  unrefTimer(syncIntervalTimer)
 }
 
 export function registerTutorIpc(ctx: AppRuntimeContext): void {
@@ -76,10 +152,73 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
   })
 
   ipcMain.handle('tb:updateSettings', (_e, patch: Partial<UiSettings>) => {
-    return ctx.getDb().updateSettings(patch)
+    const settings = ctx.getDb().updateSettings(patch)
+    if (patch.syncMode !== undefined) restartSyncScheduler(ctx)
+    return settings
   })
-  ipcMain.handle('tb:saveSyncConfig', (_e, input: SaveSyncCredentialsInput) => ctx.getDb().saveSyncConfig(input))
+  ipcMain.handle('tb:saveSyncConfig', (_e, input: SaveSyncCredentialsInput) => {
+    const settings = ctx.getDb().saveSyncConfig(input)
+    restartSyncScheduler(ctx)
+    return settings
+  })
   ipcMain.handle('tb:getSyncCredentialsStatus', () => ctx.getDb().getSyncCredentialsStatus())
+  ipcMain.handle('tb:testSyncConnection', async (_e, input?: SaveSyncCredentialsInput): Promise<SyncTestResult> => {
+    const db = ctx.getDb()
+    const settings = db.getSettings()
+    const secrets = db.getDecryptedSyncSecrets()
+    const mode: SyncMode = input?.syncMode ?? settings.syncMode
+    if (mode === 'webdav' || (mode === 'none' && input?.webdav)) {
+      return testWebDavConnection(
+        input?.webdav?.url ?? settings.webdavConfig.url,
+        input?.webdav?.username ?? settings.webdavConfig.username,
+        input?.webdav?.password || secrets.webdavPassword,
+        input?.webdav?.remotePath ?? settings.webdavConfig.remotePath
+      )
+    }
+    if (mode === 'supabase' || (mode === 'none' && input?.supabase)) {
+      return testSupabaseConnection(
+        input?.supabase?.url ?? settings.supabaseConfig.url,
+        input?.supabase?.anonKey || secrets.supabaseKey,
+        input?.supabase?.bucketName ?? settings.supabaseConfig.bucketName
+      )
+    }
+    return { ok: false, message: '请先选择一种云同步方式并填写配置' }
+  })
+  ipcMain.handle('tb:runSyncNow', async (): Promise<SyncRunResult> => {
+    const mode = ctx.getDb().getSettings().syncMode
+    if (mode === 'none') {
+      return {
+        ok: false,
+        mode,
+        syncedAt: new Date().toISOString(),
+        inserted: 0,
+        updated: 0,
+        conflicts: 0,
+        filesUploaded: 0,
+        filesDownloaded: 0,
+        message: '尚未启用云同步'
+      }
+    }
+    if (syncInFlight) {
+      return {
+        ok: false,
+        mode,
+        syncedAt: new Date().toISOString(),
+        inserted: 0,
+        updated: 0,
+        conflicts: 0,
+        filesUploaded: 0,
+        filesDownloaded: 0,
+        message: '同步正在进行中，请稍候'
+      }
+    }
+    syncInFlight = true
+    try {
+      return await performSync(ctx, mode)
+    } finally {
+      syncInFlight = false
+    }
+  })
   ipcMain.handle('tb:exportLocalBackup', async () => {
     const result = await dialog.showSaveDialog({ defaultPath: 'tutoring-buddy-backup.json', filters: [{ name: 'Tutoring Buddy Backup', extensions: ['json'] }] })
     if (result.canceled || !result.filePath) return { ok: false, canceled: true }
@@ -378,6 +517,9 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
   ipcMain.handle('tb:deleteQuickNote', (_e, noteId: string) =>
     ctx.getDb().deleteQuickNote(noteId)
   )
+
+  // Start the background scheduler for the persisted mode (no-op when sync is off).
+  restartSyncScheduler(ctx)
 }
 
 export { ensureTutorDeskDirs }

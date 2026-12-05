@@ -509,6 +509,25 @@ export interface SyncCredentialsStatus {
   hasSupabaseKey: boolean
 }
 
+export interface SyncTestResult {
+  ok: boolean
+  message: string
+  latencyMs?: number
+}
+
+export interface SyncRunResult {
+  ok: boolean
+  mode: SyncMode
+  syncedAt: string
+  inserted: number
+  updated: number
+  conflicts: number
+  filesUploaded: number
+  filesDownloaded: number
+  conflictBackupPath?: string
+  message: string
+}
+
 export interface TutorBuddyApi {
   getAppVersion(): Promise<string>
   getBootstrap(): Promise<BootstrapData>
@@ -517,6 +536,8 @@ export interface TutorBuddyApi {
   importLocalBackup(): Promise<BackupImportResult>
   saveSyncConfig(input: SaveSyncCredentialsInput): Promise<UiSettings>
   getSyncCredentialsStatus(): Promise<SyncCredentialsStatus>
+  testSyncConnection(input?: SaveSyncCredentialsInput): Promise<SyncTestResult>
+  runSyncNow(): Promise<SyncRunResult>
   getDataRootInfo(): Promise<DataRootInfo>
   chooseDataRootDir(): Promise<{ changed: boolean; dataRoot: DataRootInfo }>
   openInExplorer(relativePath?: string): Promise<{ ok: boolean; error?: string }>

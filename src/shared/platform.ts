@@ -3,8 +3,8 @@ import type {
   CreateLedgerEntryInput, CreateLessonInput, CreateStudentInput, DataRootInfo, LedgerEntry,
   Lesson, LessonWithStudent, Material, MaterialCategory, MaterialWithStudent, PrepNoteItem,
   PublicLibraryFile, QuickNote, SaveApiProfileInput, SaveResumeInput, SaveSyncCredentialsInput,
-  SaveWeaknessReportInput, Student, StudentDetailBundle, SyncCredentialsStatus, TutorBuddyApi,
-  TutorResumeDto, UiSettings, UpdateStudentInput, WeaknessReportDto, SyncSnapshot
+  SaveWeaknessReportInput, Student, StudentDetailBundle, SyncCredentialsStatus, SyncRunResult, SyncTestResult,
+  TutorBuddyApi, TutorResumeDto, UiSettings, UpdateStudentInput, WeaknessReportDto, SyncSnapshot
 } from './types'
 import { planSnapshotMerge } from './types'
 
@@ -198,6 +198,8 @@ export function createWebPlatformTutorApi(): TutorBuddyApi {
       return updated
     },
     getSyncCredentialsStatus: async (): Promise<SyncCredentialsStatus> => { const saved = await settings(); return { hasWebdavPassword: Boolean(saved.webdavConfig.encryptedPassword), hasSupabaseKey: Boolean(saved.supabaseConfig.anonKey) } },
+    testSyncConnection: async (): Promise<SyncTestResult> => ({ ok: false, message: '云同步连接测试仅支持桌面版，浏览器版数据保存在本机。' }),
+    runSyncNow: async (): Promise<SyncRunResult> => ({ ok: false, mode: (await settings()).syncMode, syncedAt: now(), inserted: 0, updated: 0, conflicts: 0, filesUploaded: 0, filesDownloaded: 0, message: '云同步仅支持桌面版，浏览器版数据保存在本机。' }),
     getDataRootInfo: async (): Promise<DataRootInfo> => ({ dataRootPath: 'browser://local', dbPath: 'indexeddb://tutoring-buddy', filesRootPath: 'opfs://files' }),
     chooseDataRootDir: async () => ({ changed: false, dataRoot: await api.getDataRootInfo() }), openInExplorer: async () => ({ ok: false }),
     listStudents: students, getStudentDetail: detail,
