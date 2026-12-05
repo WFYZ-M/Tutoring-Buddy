@@ -1,62 +1,204 @@
-# Tutoring Buddy — Windows 本地优先家教辅助工作台
+# Tutoring Buddy
 
-面向独立一对一家教老师的本地桌面工作台，基于 **Electron + Vite (`electron-vite`) + React 19 + TypeScript + Tailwind CSS + Node 内置 `node:sqlite`** 构建。所有学生档案、成绩曲线、排课课消、错题归档、备课教案、收支账本与大模型密钥均保存在本机目录中，断网亦可完整使用。
+> **v1.2.0.1** · 本地优先的跨端一对一家教工作台 · Local-first, cross-platform workspace for independent tutors
 
-- 详细操作手册：[docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)
-- 免安装测试包下载：前往右侧 **Releases** 下载最新 `TutoringBuddy_v1.1.0_Windows_x64.zip` 解压即用（64 位 Windows 10 / 11）
+[![Release](https://img.shields.io/github/v/release/WFYZ-M/Tutoring-Buddy?include_prereleases)](https://github.com/WFYZ-M/Tutoring-Buddy/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-## 核心特性
+[简体中文](#简体中文) · [English](#english)
 
-1. **本地优先数据与相对路径归档（`TutorDesk/`）**
-   - 默认在程序同级目录建立 `TutorDesk/data/tutor.db` 与 `TutorDesk/files/{学号}_{姓名}/`（支持在设置页随时自定义迁移目录）。
-   - 数据库仅记录相对于 `TutorDesk` 的相对路径，整目录拷走即可完成多设备迁移与备份。
-2. **64px 可收缩图标侧栏与高密度工作台骨架**
-   - 点击侧栏顶部 `<` 按钮或按快捷键 `Ctrl+B`，可平滑折叠为 `64px` 纯图标栏（带悬停提示）；展开态支持 `170px`～`340px` 拖拽调宽，并保留学生快速切换、新建、编辑与删除。
-   - 48px 顶栏支持 `Ctrl+K` 全局检索。
-3. **四角中心锚定拼接学生档案工作台**
-   - 将旧 8 栏重组为 **档案与画像**、**教学与学情**（内含成绩折线图、授课日历、薄弱分析、备课资料 4 个子标签）、**收支记录**（含金额隐私遮罩）、**备注提醒**（可勾选清单）四大模块。
-   - 未展开卡片 `218×218` 贴紧中心十字交点原位不动，展开后向各自外侧象限撑开；支持 `⋮⋮` 拖拽互换四角位置并持久化记忆。
-   - **「随手记」持久化面板**：位于四角工作区下方，支持 `课堂灵感 / 学生状态 / 家长反馈 / 随想` 标签快速记录，存入本地 SQLite `student_quick_notes` 表，并与顶部「全部展开 / 全部收起」联动。
-   - **线上 / 线下授课模式与高中选科智能显隐**：切换线下时展开授课地址与通勤路线耗时，切换线上时展示授课软件平台；仅在填写高中年级（高一～高三 / High School）时自动展开选科输入。
-4. **左下角统一「设置」中心与中英双语切换**
-   - 22 套纯净色卡皮肤切换、`85%`～`125%` 界面字号缩放（`A- / 100% / A+`，`Ctrl + / - / 0`）与 **简体中文 / English** 全界面双语切换，统一收纳至左侧栏最下方「设置」面板；全局零硬编码色值。
-5. **全业务视图与 OpenAI 兼容 API（含中转站支持）**
-   - 涵盖 **总控台**、**排课与课消**、**错题与组卷**（掌握度循环切换、编辑/单删/批量删除、生成可编辑复习组卷清单）、**公共资料库**（分类导入、重命名、删除）、**备课编辑器**（Markdown 实时预览、本地 MD/TXT 导入与附件上传归档）、**个人简历** 与 **API 设置**（兼容 DeepSeek、通义千问、Gemini、OpenAI 及各类 One API / New API 中转站）。
+---
 
-## 目录结构
+## 简体中文
 
-```text
-TutoringBuddy/
-├── database/schema.sql         # 9 张核心 SQLite 业务表结构
-├── docs/                       # 完整使用说明文档
-├── src/
-│   ├── main/                   # Electron 主进程（SQLite DAO、本地文件归档、OpenAI 兼容客户端、IPC）
-│   ├── preload/                # contextBridge 安全预加载桥
-│   ├── shared/                 # 前后端共享类型契约与 22 套主题元数据
-│   └── renderer/               # React 19 + TypeScript + Tailwind 前端界面与各模块面板
-└── tests/                      # 数据库与相对路径归档单元测试
-```
+### 项目简介
 
-## 本地开发与构建
+Tutoring Buddy 是面向独立一对一家教老师的 **本地优先** 工作台，基于 Electron + electron-vite + React 19 + TypeScript + Tailwind CSS + Node 内置 `node:sqlite` 构建。学生档案、成绩曲线、排课课消、错题归档、备课教案、收支账本均保存在本机 `TutorDesk/` 目录中，断网亦可完整使用。
 
-环境要求：**Node.js >= 22.13**（推荐 Node 24/26，使用内置 `node:sqlite`）、**pnpm**。
+v1.2.0.1 主要能力：
+
+- **桌面 Focus Stage 专注舞台**：学生档案四象限工作台（档案与画像 / 教学与学情 / 收支记录 / 备注提醒），点击象限进入专注舞台，`Esc` 逐级退出；象限可拖动调换位置并持久化记忆。
+- **34 套主题皮肤**：矿物三色双拼、撞色、高级灰磨砂渐变、暖灯夜间、光学黑曜石等，配合 `85%～125%` 界面缩放与简体中文 / English 全界面切换；全局零硬编码色值。
+- **桌面小宠 BuddyCompanion**：小乌龟 / 小猪 / 双宠三种陪伴模式，会随记账、归档、组卷、AI 思考等场景切换动作，可在设置中关闭。
+- **WebDAV / Supabase 多端同步**：支持坚果云等标准 WebDAV 服务与 Supabase（行级安全 RLS）；同步凭据经系统 `safeStorage` 加密保存于本机，API Key 永不上传；基于 `sync_uuid` + 更新时间的增量合并与软删除，冲突时自动保留备份。
+- **本地备份与恢复**：一键导出完整业务快照（`.json`，不含密钥），导入时智能合并，不覆盖较新的本地记录。
+- **Android（Capacitor）与 iPhone（PWA）**：同一套界面适配移动端底部导航与 390×844 等小屏视口。
+- **GitHub Releases 更新提醒**：启动后静默检查一次新版本（可关闭），顶栏显示新版徽章，可前往下载或忽略此版本；离线、超时、限流均静默处理。
+
+详细操作手册：[docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)
+
+### 下载与安装（Windows）
+
+前往 **[Releases 页面](https://github.com/WFYZ-M/Tutoring-Buddy/releases)** 下载最新版本（64 位 Windows 10 / 11）：
+
+| 文件 | 说明 |
+| --- | --- |
+| `TutoringBuddy_v1.2.0.1_Portable_x64.exe` | 单文件便携版，放到固定文件夹（如 `D:\TutoringBuddy\`）双击即用 |
+| `TutoringBuddy_v1.2.0.1_Windows_x64.zip`（如提供） | 免解压目录版，解压后运行 `Tutoring Buddy.exe` |
+
+- 个人开发版本未附带商业数字签名，首次运行若出现「Windows 已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
+- 数据默认保存在程序同级的 `TutorDesk/` 目录（可在「设置 → 数据与隐私」中迁移），整目录复制即可备份或换机。
+
+### AI 模型配置
+
+「AI 性格分析」与「AI 薄弱诊断报告」使用 **标准 OpenAI 兼容接口（OpenAI-Compatible Chat Completions API）**，由本机直接请求你所配置的模型服务。在「设置 → AI 模型接口」中可一键填充常用模型服务，也可保存多套配置随时切换：
+
+| 模型服务 | Base URL | 模型示例 |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| OpenAI GPT | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| Google Gemini（OpenAI 兼容端点） | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| 通义千问 Qwen（DashScope 兼容模式） | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| Moonshot Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+
+- 任何遵循 OpenAI `/chat/completions` 协议的服务都可以手动填写 Base URL、模型名称与 API Key 接入；程序会在 Base URL 后自动拼接 `/chat/completions`。
+- API Key 只保存在本机数据库中，不会写入备份文件，也不会参与云同步。
+- 不配置 API Key 时，除 AI 生成外的全部本地功能均可正常使用。
+
+### 多端同步
+
+在「设置 → 云同步」中选择同步方式（默认「仅本机」）：
+
+1. **坚果云 / WebDAV**：填写 WebDAV 服务地址、账号与 **应用密码**（坚果云需在「账户信息 → 安全选项」中生成第三方应用密码）以及远端目录（默认 `/TutorDeskSync`），点击「测试连接」后保存。
+2. **Supabase**：
+   1. 在 Supabase Dashboard 新建项目，打开 **SQL Editor**，粘贴并执行仓库中的 [`supabase/schema.sql`](./supabase/schema.sql)（建立业务表、RLS 策略与私有存储桶 `tutor-files`）。
+   2. 在「Project Settings → API」复制 Project URL 与 anon key，填入应用设置；**切勿使用 `service_role` key**。
+3. 同步按 `sync_uuid` 与更新时间增量合并，删除以软删除墓碑传播；离线时自动降级为本地模式，恢复网络后继续同步。
+
+### 移动端
+
+- **iPhone / iPad（PWA）**：使用 Safari 打开部署好的 Web 版本，点击「分享 → 添加到主屏幕」即可像原生 App 一样全屏使用；Service Worker 会缓存界面资源，离线时仍可打开并查看本地数据（数据保存在浏览器 IndexedDB）。
+- **Android（Capacitor）**：
+  ```bash
+  pnpm mobile:build     # 构建前端并同步到 android/ 工程（npx cap sync）
+  pnpm mobile:android   # 用 Android Studio 打开工程，连接设备后运行或打包 APK
+  ```
+  首次需执行 `npx cap add android` 生成原生工程（`android/` 中的构建产物与 `local.properties` 已被 `.gitignore` 忽略）。
+
+### 界面截图
+
+截图统一存放在 [`docs/screenshots/`](./docs/screenshots/)。仓库只接收使用内置演示数据（如 `S001 张小明`）或已完全脱敏的截图，**严禁提交包含真实学生姓名、联系方式、成绩、收支或密钥的截图**。
+
+### 开发与打包
+
+环境要求：**Node.js ≥ 22.13**（使用内置 `node:sqlite`，推荐 Node 24+）与 **pnpm**。
 
 ```bash
-# 安装依赖
-pnpm install
-
-# 启动桌面端开发热更新模式
-pnpm dev
-
-# 运行类型检查、单元测试与真实 Electron 窗口冒烟验收
-pnpm typecheck
-pnpm test
-pnpm smoke
-
-# 打包 Windows 单文件便携版与免解压目录版（输出至 release/）
-pnpm dist:win
+pnpm install      # 安装依赖（postinstall 会自动准备 Electron 运行时）
+pnpm dev          # 启动桌面端开发热更新
+pnpm typecheck    # TypeScript 类型检查（tsc --noEmit）
+pnpm build        # 生产构建（输出至 out/）
+pnpm test         # 单元测试（数据库、同步引擎、更新检查）
+pnpm smoke        # 真实 Electron 窗口冒烟验收
+pnpm dist:win     # 打包 Windows 便携版与免解压目录版（输出至 release/）
 ```
 
-## 开源协议
+### 目录结构
+
+```text
+Tutoring-Buddy/
+├── build/                # 应用图标（默认小乌龟 icon.ico）
+├── database/schema.sql   # 本地 SQLite 业务表结构
+├── supabase/schema.sql   # Supabase 同步建表与 RLS 脚本
+├── docs/                 # 使用说明与脱敏截图
+├── scripts/              # Electron 准备、冒烟测试与 Windows 打包脚本
+├── src/
+│   ├── main/             # Electron 主进程（SQLite DAO、文件归档、AI 客户端、同步引擎、更新检查、IPC）
+│   ├── preload/          # contextBridge 安全预加载桥
+│   ├── shared/           # 前后端共享类型、主题元数据与 Web/移动端平台适配
+│   └── renderer/         # React 19 界面、PWA manifest 与 Service Worker
+└── tests/                # 单元测试
+```
+
+### 开源协议
 
 本项目基于 [MIT License](./LICENSE) 开源。
+
+---
+
+## English
+
+### Overview
+
+Tutoring Buddy is a **local-first** workspace for independent one-on-one tutors, built with Electron + electron-vite + React 19 + TypeScript + Tailwind CSS and Node's built-in `node:sqlite`. Student profiles, score trends, lesson schedules, mistake archives, lesson plans and the income ledger all live in a local `TutorDesk/` folder and keep working fully offline.
+
+Highlights of v1.2.0.1:
+
+- **Desktop Focus Stage** — a four-quadrant student workspace (Profile & Persona / Teaching & Progress / Ledger / Reminders). Open any quadrant into a focused stage, press `Esc` to step back, and drag quadrants to reorder them (the layout is remembered).
+- **34 themes** — mineral duotones, contrast palettes, frosted greys, a warm night lamp and an optical obsidian theme, plus `85%–125%` UI scaling and a full Simplified Chinese / English switch. No hard-coded colours anywhere.
+- **BuddyCompanion desktop pet** — a turtle, a piggy or both, reacting to bookkeeping, archiving, paper generation, AI thinking and more. Can be turned off in Settings.
+- **WebDAV / Supabase sync** — Nutstore and any standard WebDAV server, or Supabase with row-level security. Sync credentials are encrypted on-device with the OS `safeStorage`; API keys are never uploaded. Incremental merges are keyed by `sync_uuid` and update time, deletions propagate as soft-delete tombstones and conflicts keep a backup copy.
+- **Local backup & restore** — export a full business snapshot (`.json`, secrets excluded) and smart-merge it back without overwriting newer local records.
+- **Android (Capacitor) & iPhone (PWA)** — the same UI with a mobile bottom navigation, tuned for small viewports such as 390×844.
+- **GitHub Releases update reminder** — one silent check shortly after launch (can be disabled), a title-bar badge for new versions with Download / Ignore actions; offline, timeouts and rate limits fail quietly.
+
+Full manual (Chinese): [docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)
+
+### Download (Windows)
+
+Grab the latest build from the **[Releases page](https://github.com/WFYZ-M/Tutoring-Buddy/releases)** (64-bit Windows 10 / 11):
+
+| File | Description |
+| --- | --- |
+| `TutoringBuddy_v1.2.0.1_Portable_x64.exe` | Single-file portable build — put it in a fixed folder (e.g. `D:\TutoringBuddy\`) and run it |
+| `TutoringBuddy_v1.2.0.1_Windows_x64.zip` (if provided) | Unpacked folder build — extract and run `Tutoring Buddy.exe` |
+
+- Builds are not commercially code-signed. If SmartScreen shows "Windows protected your PC", choose **More info → Run anyway**.
+- Data is stored in `TutorDesk/` next to the executable by default (relocatable under **Settings → Data & Privacy**); copy the folder to back up or move to a new PC.
+
+### AI model configuration
+
+AI persona analysis and AI weakness reports use the **standard OpenAI-compatible Chat Completions API**, called directly from your machine to the model provider you configure. **Settings → AI API** offers one-click presets and supports multiple saved profiles:
+
+| Provider | Base URL | Example model |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| OpenAI GPT | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| Google Gemini (OpenAI-compatible endpoint) | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| Alibaba Qwen (DashScope compatible mode) | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| Moonshot Kimi | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+
+- Any service implementing the OpenAI `/chat/completions` protocol works: enter its Base URL, model name and API key manually; `/chat/completions` is appended automatically.
+- API keys stay in the local database only — they are excluded from backups and never synced.
+- Without an API key every non-AI feature still works.
+
+### Multi-device sync
+
+Pick a mode under **Settings → Cloud Sync** (default: **This device only**):
+
+1. **Nutstore / WebDAV** — enter the WebDAV URL, account, an **app password** (Nutstore: Account → Security → third-party app passwords) and a remote folder (default `/TutorDeskSync`), then **Test connection** and save.
+2. **Supabase**
+   1. Create a project, open the **SQL Editor** and run [`supabase/schema.sql`](./supabase/schema.sql) from this repository (tables, RLS policies and the private `tutor-files` bucket).
+   2. Copy the Project URL and anon key from **Project Settings → API** into the app. **Never use the `service_role` key.**
+3. Sync merges incrementally by `sync_uuid` and update time, propagates deletions as soft-delete tombstones and degrades gracefully to local-only mode while offline.
+
+### Mobile
+
+- **iPhone / iPad (PWA)** — open the hosted web build in Safari and choose **Share → Add to Home Screen**. The service worker caches the app shell so it opens offline; data lives in the browser's IndexedDB.
+- **Android (Capacitor)**
+  ```bash
+  pnpm mobile:build     # build the renderer and sync it into android/ (npx cap sync)
+  pnpm mobile:android   # open the project in Android Studio to run or build an APK
+  ```
+  Run `npx cap add android` once to generate the native project (Android build outputs and `local.properties` are git-ignored).
+
+### Screenshots
+
+Screenshots live in [`docs/screenshots/`](./docs/screenshots/). Only screenshots taken with the built-in demo data (e.g. `S001 张小明`) or fully anonymised data are accepted — **never commit screenshots containing real student names, contacts, scores, finances or keys**.
+
+### Development & packaging
+
+Requirements: **Node.js ≥ 22.13** (built-in `node:sqlite`; Node 24+ recommended) and **pnpm**.
+
+```bash
+pnpm install      # install dependencies (postinstall prepares the Electron runtime)
+pnpm dev          # desktop dev mode with hot reload
+pnpm typecheck    # TypeScript check (tsc --noEmit)
+pnpm build        # production build (out/)
+pnpm test         # unit tests (database, sync engines, update checker)
+pnpm smoke        # real Electron window smoke test
+pnpm dist:win     # Windows portable + unpacked builds (release/)
+```
+
+### License
+
+Released under the [MIT License](./LICENSE).

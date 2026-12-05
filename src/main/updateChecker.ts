@@ -1,12 +1,12 @@
 import type { AppLocale, UpdateCheckResult } from '@shared/types'
 
 /**
- * Release channel placeholders.
- * Step 4 replaces both values with the public repository when shipping.
- * Keeping them as exported constants lets the release pipeline rewrite them without touching logic.
+ * Public release channel: https://github.com/WFYZ-M/Tutoring-Buddy/releases
+ * Kept as exported constants so forks can point the checker at their own repository without touching logic.
+ * Empty values or values containing `PLACEHOLDER` are treated as "not configured" and never hit the network.
  */
-export const GITHUB_OWNER = 'GITHUB_OWNER_PLACEHOLDER'
-export const GITHUB_REPO = 'GITHUB_REPO_PLACEHOLDER'
+export const GITHUB_OWNER = 'WFYZ-M'
+export const GITHUB_REPO = 'Tutoring-Buddy'
 
 const REQUEST_TIMEOUT_MS = 5000
 const USER_AGENT = 'Tutoring-Buddy'
@@ -142,9 +142,7 @@ async function performCheck(options: CheckForReleaseOptions): Promise<UpdateChec
   const owner = (options.owner ?? GITHUB_OWNER).trim()
   const repo = (options.repo ?? GITHUB_REPO).trim()
   const messages = MESSAGES[options.locale === 'en' ? 'en' : 'zh']
-  const overridden = Boolean(options.owner && options.repo)
-
-  if (!overridden && !isConfigured(owner, repo)) {
+  if (!isConfigured(owner, repo)) {
     // Background checks stay silent; a manual click explains why nothing was fetched.
     return options.manual
       ? errorResult(currentVersion, messages.notConfigured, checkedAt)
