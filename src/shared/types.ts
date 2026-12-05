@@ -509,8 +509,26 @@ export interface SyncCredentialsStatus {
   hasSupabaseKey: boolean
 }
 
+export type UpdateCheckStatus = 'idle' | 'checking' | 'up-to-date' | 'update-available' | 'error'
+
+export interface UpdateCheckResult {
+  status: UpdateCheckStatus
+  currentVersion: string
+  latestVersion?: string
+  releaseTag?: string
+  releaseName?: string
+  releaseNotes?: string
+  releaseUrl?: string
+  publishedAt?: string
+  checkedAt: string
+  ignored?: boolean
+  error?: string
+}
+
 export interface TutorBuddyApi {
   getAppVersion(): Promise<string>
+  checkForUpdates(options?: { manual?: boolean }): Promise<UpdateCheckResult>
+  openExternalUrl(url: string): Promise<{ ok: boolean; error?: string }>
   getBootstrap(): Promise<BootstrapData>
   updateSettings(patch: Partial<UiSettings>): Promise<UiSettings>
   exportLocalBackup(): Promise<BackupExportResult>

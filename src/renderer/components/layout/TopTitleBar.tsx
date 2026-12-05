@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { BuddyMode } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
 import { CloseIcon, SearchIcon, SidebarToggleIcon, SparklesIcon } from '../common/Icons'
+import { UpdateBanner } from '../common/UpdateBanner'
 
 const BRAND_ICONS: Record<BuddyMode, string> = {
   turtle: './icons/turtle.png',
@@ -29,7 +30,7 @@ export function TopTitleBar(): React.ReactElement {
   }, [settings.buddyMode])
 
   return (
-    <header className="titlebar">
+    <header className="titlebar" style={{ position: 'relative', zIndex: 40 }}>
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
@@ -106,6 +107,7 @@ export function TopTitleBar(): React.ReactElement {
       </div>
 
       <div className="flex items-center gap-2">
+        <UpdateBanner />
         <button
           type="button"
           className="btn-ghost text-xs flex items-center gap-1.5 py-1"
