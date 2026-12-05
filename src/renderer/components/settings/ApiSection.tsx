@@ -19,7 +19,7 @@ const PRESETS: Array<{ label: string; name: string; base_url: string; model_name
     model_name: 'qwen-plus'
   },
   { label: 'Moonshot Kimi', name: 'Moonshot Kimi', base_url: 'https://api.moonshot.cn/v1', model_name: 'moonshot-v1-8k' },
-  { label: 'OpenAI / Custom Relay', name: 'OpenAI', base_url: 'https://api.openai.com/v1', model_name: 'gpt-4o-mini' }
+  { label: 'OpenAI / Custom Endpoint', name: 'OpenAI', base_url: 'https://api.openai.com/v1', model_name: 'gpt-4o-mini' }
 ]
 
 interface Draft {
@@ -153,8 +153,8 @@ export function ApiSection(): React.ReactElement {
       <SettingRow
         title={t('OpenAI 兼容协议', 'OpenAI-compatible protocol')}
         desc={t(
-          '支持 DeepSeek、GPT、Gemini、通义千问及各类第三方中转站，密钥仅保存在本地。',
-          'Works with DeepSeek, GPT, Gemini, Qwen and custom relays. Keys are stored locally only.'
+          '支持 DeepSeek、GPT、Gemini、通义千问及各类自定义 OpenAI 兼容端点，密钥仅保存在本地。',
+          'Works with DeepSeek, GPT, Gemini, Qwen and custom endpoints. Keys are stored locally only.'
         )}
       >
         <span className={`pill ${activeApiProfile ? 'pill-positive' : 'pill-neutral'}`}>

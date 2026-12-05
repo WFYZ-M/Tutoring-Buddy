@@ -13,14 +13,23 @@
     "test": "tsx --test tests/*.test.ts",
     "smoke": "electron-vite build && node scripts/run-smoke.cjs",
     "pack:win": "electron-vite build && electron-builder --win --dir",
-    "dist:win": "node scripts/build-win.cjs"
+    "dist:win": "node scripts/build-win.cjs",
+    "mobile:sync": "npx cap sync",
+    "mobile:build": "electron-vite build && npx cap sync",
+    "mobile:android": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/camera": "^8.2.7",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
     "chart.js": "^4.4.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

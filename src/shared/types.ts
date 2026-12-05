@@ -509,14 +509,53 @@ export interface SyncCredentialsStatus {
   hasSupabaseKey: boolean
 }
 
+export interface SyncTestResult {
+  ok: boolean
+  message: string
+  latencyMs?: number
+}
+
+export interface SyncRunResult {
+  ok: boolean
+  mode: SyncMode
+  syncedAt: string
+  inserted: number
+  updated: number
+  conflicts: number
+  filesUploaded: number
+  filesDownloaded: number
+  conflictBackupPath?: string
+  message: string
+}
+
+export type UpdateCheckStatus = 'idle' | 'checking' | 'up-to-date' | 'update-available' | 'error'
+
+export interface UpdateCheckResult {
+  status: UpdateCheckStatus
+  currentVersion: string
+  latestVersion?: string
+  releaseTag?: string
+  releaseName?: string
+  releaseNotes?: string
+  releaseUrl?: string
+  publishedAt?: string
+  checkedAt: string
+  ignored?: boolean
+  error?: string
+}
+
 export interface TutorBuddyApi {
   getAppVersion(): Promise<string>
+  checkForUpdates(options?: { manual?: boolean }): Promise<UpdateCheckResult>
+  openExternalUrl(url: string): Promise<{ ok: boolean; error?: string }>
   getBootstrap(): Promise<BootstrapData>
   updateSettings(patch: Partial<UiSettings>): Promise<UiSettings>
   exportLocalBackup(): Promise<BackupExportResult>
   importLocalBackup(): Promise<BackupImportResult>
   saveSyncConfig(input: SaveSyncCredentialsInput): Promise<UiSettings>
   getSyncCredentialsStatus(): Promise<SyncCredentialsStatus>
+  testSyncConnection(input?: SaveSyncCredentialsInput): Promise<SyncTestResult>
+  runSyncNow(): Promise<SyncRunResult>
   getDataRootInfo(): Promise<DataRootInfo>
   chooseDataRootDir(): Promise<{ changed: boolean; dataRoot: DataRootInfo }>
   openInExplorer(relativePath?: string): Promise<{ ok: boolean; error?: string }>

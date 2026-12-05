@@ -90,6 +90,8 @@ function createWindow(): BrowserWindow {
   return mainWindow
 }
 
+const MOBILE_VIEWPORT = { width: 390, height: 844 }
+
 interface AuditShot {
   mode: 'overview' | 'focus'
   theme: ThemeId
@@ -250,9 +252,133 @@ async function checkRenderer(shot?: AuditShot) {
   await nav('Settings')
   language('简体中文')
   await wait(() => document.querySelector('.settings-view h1')?.textContent === '设置', 'Chinese Settings')
+
+  // Settings › Sync: exactly one of none / webdav / supabase, persisted and mutually exclusive.
+  const section = async (id: string, ready: () => unknown) => {
+    get('[data-section="' + id + '"]').click()
+    await wait(() => document.querySelector('[data-section="' + id + '"][aria-current="page"]') && ready(), id + ' settings')
+  }
+  const syncRadios = () => all('[role="radiogroup"][aria-label="同步方式"] input[type="radio"][name="syncMode"]') as HTMLInputElement[]
+  await section('sync', () => syncRadios().length === 3)
+  check(syncRadios().map(radio => radio.value).join() === 'none,webdav,supabase', 'Unexpected sync modes')
+  const originalConfirm = window.confirm
+  window.confirm = () => true // Switching away from an active mode asks first; auto-accept in automation.
+  try {
+    for (const mode of ['webdav', 'supabase', 'none', 'supabase', 'webdav', 'none']) {
+      const radio = syncRadios().find(input => input.value === mode)
+      if (!radio) throw new Error('Missing sync radio ' + mode)
+      radio.click()
+      await wait(() => {
+        const radios = syncRadios()
+        return radios.filter(input => input.checked).length === 1 && radios.find(input => input.checked)?.value === mode &&
+          radios.every(input => !input.disabled)
+      }, 'sync mode ' + mode)
+      check((await window.tutorApi.getBootstrap()).settings.syncMode === mode, 'Sync mode did not persist: ' + mode)
+      const webdavForm = Boolean(document.getElementById('webdavUrl'))
+      check(webdavForm === (mode === 'webdav'), 'WebDAV form visibility mismatch for ' + mode)
+    }
+  } finally {
+    window.confirm = originalConfirm
+  }
+
+  // Settings › Data & Privacy: local backup export / import entry points render.
+  const buttonByText = (text: string) => all('.settings-view button').find(el => el.textContent?.trim() === text)
+  await section('data', () => buttonByText('导出本地备份') && buttonByText('导入并智能合并'))
+  for (const text of ['导出本地备份', '导入并智能合并']) {
+    const button = buttonByText(text)!
+    const box = button.getBoundingClientRect()
+    check(box.width > 0 && box.height > 0 && !(button as HTMLButtonElement).disabled, 'Backup button not usable: ' + text)
+  }
+
+  // Settings › About: auto-check switch persists; manual check resolves quietly in placeholder/offline mode.
+  await section('about', () => document.querySelector('[data-testid="app-version"]') && buttonByText('立即检查更新'))
+  const autoCheck = get('[role="switch"][aria-label="启动时自动检查更新"]')
+  const autoCheckInitial = autoCheck.getAttribute('aria-checked') === 'true'
+  for (const enabled of [!autoCheckInitial, autoCheckInitial]) {
+    autoCheck.click()
+    await wait(() => autoCheck.getAttribute('aria-checked') === String(enabled), 'auto update switch')
+    check((await window.tutorApi.getBootstrap()).settings.autoCheckUpdates === enabled, 'autoCheckUpdates did not persist')
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const checkNow = buttonByText('立即检查更新')
+    if (!checkNow) throw new Error('Missing manual update button (attempt ' + attempt + ')')
+    checkNow.click()
+    await new Promise(resolve => setTimeout(resolve, 0)) // React flushes the click's state update in a microtask.
+    await wait(() => {
+      const button = buttonByText('立即检查更新') as HTMLButtonElement | undefined
+      return button && !button.disabled &&
+        document.querySelector('.settings-view .pill-alert, .settings-view .pill-positive, .settings-view .card-inner .pill-accent.tabular-nums')
+    }, 'manual update check result')
+  }
+
   await nav('学生档案')
   get('[data-workspace-header] button[title="全部收起"]')
-  return { views: navLabels.length, themes: chips.length }
+
+  // PWA: the service worker must only register on http(s); Electron's file:// renderer stays SW-free.
+  let serviceWorkers = 0
+  if (location.protocol === 'file:' && 'serviceWorker' in navigator) {
+    check(!navigator.serviceWorker.controller, 'A service worker controls the Electron renderer')
+    try {
+      serviceWorkers = (await navigator.serviceWorker.getRegistrations()).length
+    } catch {
+      serviceWorkers = 0 // file:// rejects the API outright, which is equally SW-free.
+    }
+  }
+  check(serviceWorkers === 0, 'Service worker registered under ' + location.protocol)
+  return { views: navLabels.length, themes: chips.length, syncModes: 3, protocol: location.protocol, serviceWorkers }
+}
+
+// Serialized into the renderer: phone viewport must not scroll horizontally on any bottom-nav destination.
+async function checkMobileViewport(expected: { width: number; height: number }) {
+  const check = (ok: boolean, message: string) => { if (!ok) throw new Error(message) }
+  const wait = async (predicate: () => unknown, description: string) => {
+    const deadline = performance.now() + 5000
+    while (!predicate()) {
+      if (performance.now() >= deadline) throw new Error('Timed out waiting for ' + description)
+      await new Promise(resolve => setTimeout(resolve, 30))
+    }
+  }
+  await wait(() => innerWidth === expected.width && innerHeight === expected.height, 'mobile viewport ' + expected.width + 'x' + expected.height +
+    ' (got ' + innerWidth + 'x' + innerHeight + ')')
+  const nav = () => document.querySelector<HTMLElement>('.mobile-bottom-nav')
+  await wait(() => nav() && getComputedStyle(nav()!).display !== 'none' && nav()!.getBoundingClientRect().height > 0, 'mobile bottom nav')
+  const overflow = (where: string) => {
+    const root = document.documentElement
+    check(root.scrollWidth <= innerWidth, 'Horizontal overflow on ' + where + ': ' + root.scrollWidth + ' > ' + innerWidth)
+    const box = nav()!.getBoundingClientRect()
+    check(box.height >= 44, 'Mobile bottom nav shorter than 44px on ' + where + ': ' + box.height)
+    check(box.bottom <= innerHeight + 1 && box.left >= -1 && box.right <= innerWidth + 1, 'Mobile bottom nav off-screen on ' + where)
+  }
+  overflow('initial view')
+  const items = Array.from(nav()!.querySelectorAll<HTMLElement>('.mobile-nav-item'))
+  check(items.length === 5, 'Expected 5 mobile nav items, got ' + items.length)
+  for (const item of [...items.slice(1), items[0], items[1]]) {
+    item.click()
+    await wait(() => item.classList.contains('is-active'), 'mobile nav ' + item.textContent?.trim())
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    overflow(item.textContent?.trim() || 'mobile view')
+  }
+  return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, navHeight: nav()!.getBoundingClientRect().height }
+}
+
+async function checkDesktopRestored(minWidth: number) {
+  const deadline = performance.now() + 5000
+  while (innerWidth < minWidth) {
+    if (performance.now() >= deadline) throw new Error('Desktop viewport not restored: ' + innerWidth)
+    await new Promise(resolve => setTimeout(resolve, 30))
+  }
+  const nav = document.querySelector<HTMLElement>('.mobile-bottom-nav')
+  if (nav && getComputedStyle(nav).display !== 'none') throw new Error('Mobile bottom nav visible on desktop')
+  return innerWidth
+}
+
+/** Static PWA artifacts must ship next to the renderer bundle for the iPhone home-screen build. */
+function checkPwaArtifacts(): string[] {
+  const rendererDir = join(__dirname, '../renderer')
+  const required = ['manifest.webmanifest', 'sw.js', join('icons', 'apple-touch-icon.png')]
+  const missing = required.filter(file => !existsSync(join(rendererDir, file)))
+  if (missing.length) throw new Error('Missing PWA artifacts in ' + rendererDir + ': ' + missing.join(', '))
+  return required
 }
 
 async function runSmoke(win: BrowserWindow): Promise<void> {
@@ -278,8 +404,26 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
   })
   let summary
   try {
+    const pwaArtifacts = checkPwaArtifacts()
     await loadRenderer(win)
-    summary = await wc.executeJavaScript(`(${checkRenderer})()`)
+    const desktop = await wc.executeJavaScript(`(${checkRenderer})()`)
+    const runningWorkers = Object.keys(wc.session.serviceWorkers.getAllRunning()).length
+    if (runningWorkers > 0) throw new Error('Service worker running inside Electron: ' + runningWorkers)
+
+    // Phone viewport: drop the desktop minimum, emulate an iPhone-sized window, then restore.
+    const [minWidth, minHeight] = win.getMinimumSize()
+    const [desktopWidth, desktopHeight] = win.getContentSize()
+    let mobile
+    try {
+      win.setMinimumSize(320, 480)
+      win.setContentSize(MOBILE_VIEWPORT.width, MOBILE_VIEWPORT.height)
+      mobile = await wc.executeJavaScript(`(${checkMobileViewport})(${JSON.stringify(MOBILE_VIEWPORT)})`)
+    } finally {
+      win.setContentSize(desktopWidth, desktopHeight)
+      win.setMinimumSize(minWidth, minHeight)
+    }
+    const restoredWidth = await wc.executeJavaScript(`(${checkDesktopRestored})(768)`)
+    summary = { ...desktop, pwaArtifacts: pwaArtifacts.length, runningWorkers, mobile, restoredWidth }
   } catch (err) {
     errors.push(String(err))
   }

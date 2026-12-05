@@ -245,3 +245,59 @@ test('soft-deleted student codes stay reserved and never collide on recreate', (
     try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
   }
 })
+
+test('local backup export is sanitized and merge-import is additive, idempotent and keeps tombstones hidden', () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-backup-'))
+  try {
+    const source = ensureTutorDeskDirs(join(tempBase, 'Source'))
+    const target = ensureTutorDeskDirs(join(tempBase, 'Target'))
+    const sourceDb = new TutorDatabase(source.dbPath, source.dataRootPath)
+    const targetDb = new TutorDatabase(target.dbPath, target.dataRootPath)
+    try {
+      sourceDb.saveApiProfile({ name: 'prod', base_url: 'https://api.example.invalid/v1', model_name: 'm', api_key: 'backup-api-secret' })
+      sourceDb.saveSyncConfig({
+        syncMode: 'webdav',
+        webdav: { url: 'https://example.invalid/dav', username: 'teacher', password: 'backup-webdav-secret', remotePath: '/TutorDeskSync' },
+        supabase: { url: 'https://example.invalid', anonKey: 'backup-supabase-secret', bucketName: 'tutor-files' }
+      })
+      const kept = sourceDb.createStudent({ name: '备份导入学生', grade: '高三', electives: '' }).student
+      const removed = sourceDb.createStudent({ name: '备份已删除学生', grade: '高三', electives: '' }).student
+      sourceDb.deleteStudent(removed.id)
+
+      // Mirrors tb:exportLocalBackup: full snapshot including tombstones, written as JSON.
+      const backupPath = join(tempBase, 'tutoring-buddy-backup.json')
+      writeFileSync(backupPath, JSON.stringify(sourceDb.exportSyncSnapshot(true), null, 2), 'utf8')
+      const raw = readFileSync(backupPath, 'utf8')
+      for (const secret of ['backup-api-secret', 'backup-webdav-secret', 'backup-supabase-secret', 'api_profiles', 'encryptedPassword', 'anonKey']) {
+        assert.equal(raw.includes(secret), false, `backup must not contain ${secret}`)
+      }
+
+      // Mirrors tb:importLocalBackup: validate, then merge (never replace) into the target database.
+      const snapshot = JSON.parse(raw)
+      assert.equal(snapshot.version, 1)
+      assert.ok(Array.isArray(snapshot.students))
+      const beforeCount = targetDb.listStudents().length
+      const profilesBefore = targetDb.listApiProfiles().map((profile) => profile.id)
+      const first = targetDb.mergeSyncSnapshot(snapshot)
+      assert.ok(first.inserted > 0)
+      const afterStudents = targetDb.listStudents()
+      assert.ok(afterStudents.length > beforeCount, 'import adds rows without wiping existing ones')
+      assert.ok(afterStudents.some((student) => student.sync_uuid === kept.sync_uuid))
+      assert.ok(!afterStudents.some((student) => student.sync_uuid === removed.sync_uuid), 'tombstones stay hidden after import')
+      assert.equal(new Set(afterStudents.map((student) => student.student_code)).size, afterStudents.length, 'student codes stay unique')
+
+      const second = targetDb.mergeSyncSnapshot(snapshot)
+      assert.equal(second.inserted, 0)
+      assert.equal(second.updated, 0)
+      assert.equal(targetDb.listStudents().length, afterStudents.length)
+      assert.deepEqual(targetDb.listApiProfiles().map((profile) => profile.id), profilesBefore, 'API profiles are never imported from a backup')
+      assert.ok(!JSON.stringify(targetDb.listApiProfiles()).includes('backup-api-secret'))
+      assert.equal(targetDb.getSettings().syncMode, 'none', 'sync settings are never imported from a backup')
+    } finally {
+      sourceDb.close()
+      targetDb.close()
+    }
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
+  }
+})

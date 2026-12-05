@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTutor } from '../../state/TutorContext'
-import { ExternalLinkIcon, FolderIcon, ShieldIcon } from '../common/Icons'
+import { DownloadIcon, ExternalLinkIcon, FolderIcon, ShieldIcon, UploadIcon } from '../common/Icons'
 import { SettingRow, SwitchControl } from './AppearanceSection'
 
 export function DataPrivacySection(): React.ReactElement {
@@ -27,8 +27,73 @@ export function DataPrivacySection(): React.ReactElement {
     }
   }
 
+  const exportBackup = async (): Promise<void> => {
+    try {
+      const res = await window.tutorApi.exportLocalBackup()
+      if (res.canceled) return
+      if (!res.ok) {
+        showToast(`${t('导出失败', 'Export failed')}: ${res.error ?? ''}`)
+        return
+      }
+      showToast(
+        t(
+          `已导出 ${res.recordCount ?? 0} 条记录到 ${res.filePath ?? '备份文件'}`,
+          `Exported ${res.recordCount ?? 0} records to ${res.filePath ?? 'backup file'}`
+        )
+      )
+    } catch (e) {
+      showToast(`${t('导出失败', 'Export failed')}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  const importBackup = async (): Promise<void> => {
+    try {
+      const res = await window.tutorApi.importLocalBackup()
+      if (res.canceled) return
+      if (!res.ok) {
+        showToast(`${t('导入失败', 'Import failed')}: ${res.error ?? ''}`)
+        return
+      }
+      await refreshAll()
+      showToast(
+        t(
+          `导入完成：新增 ${res.importedCount ?? 0} 条，合并 ${res.mergedCount ?? 0} 条`,
+          `Import complete: ${res.importedCount ?? 0} inserted, ${res.mergedCount ?? 0} merged`
+        )
+      )
+    } catch (e) {
+      showToast(`${t('导入失败', 'Import failed')}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   return (
     <>
+      <SettingRow
+        stacked
+        title={t('本地数据备份与恢复', 'Local Backup & Restore')}
+        desc={t(
+          '导出完整业务数据快照（.json），或从备份文件智能合并回本机。',
+          'Export a full business-data snapshot (.json), or merge a backup file back into this device.'
+        )}
+      >
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary inline-flex items-center gap-1.5" onClick={() => void exportBackup()}>
+            <DownloadIcon size={13} />
+            {t('导出本地备份', 'Export local backup')}
+          </button>
+          <button type="button" className="btn-ghost inline-flex items-center gap-1.5" onClick={() => void importBackup()}>
+            <UploadIcon size={13} />
+            {t('导入并智能合并', 'Import & merge')}
+          </button>
+        </div>
+        <p style={{ fontSize: '0.6875rem', lineHeight: 1.6, color: 'var(--text-muted)' }}>
+          {t(
+            '备份文件不包含 API 密钥与云同步密码；导入时按 sync_uuid 与更新时间合并，不会覆盖较新的本地记录。',
+            'Backup files exclude API keys and cloud sync passwords; imports merge by sync_uuid and timestamp and never overwrite newer local records.'
+          )}
+        </p>
+      </SettingRow>
+
       <SettingRow
         stacked
         title={t('本地数据目录（TutorDesk）', 'Local Data Directory (TutorDesk)')}
