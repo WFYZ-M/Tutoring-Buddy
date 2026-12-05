@@ -54,6 +54,20 @@ export type MaterialCategory = 'handout' | 'exam' | 'homework' | 'mistake' | 'we
 export type MasteryStatus = 'unmastered' | 'reviewing' | 'mastered'
 export type LedgerEntryType = 'income' | 'expense'
 export type WeaknessSourceType = 'manual' | 'ai'
+export type SyncMode = 'none' | 'webdav' | 'supabase'
+
+export interface WebDavConfig {
+  url: string
+  username: string
+  encryptedPassword: string
+  remotePath: string
+}
+
+export interface SupabaseConfig {
+  url: string
+  anonKey: string
+  bucketName: string
+}
 
 export interface UiSettings {
   theme: ThemeId
@@ -73,6 +87,19 @@ export interface UiSettings {
   buddyNapEnabled: boolean
   buddyAnchor: BuddyAnchor
   buddySnoozeUntil: number | null
+  syncMode: SyncMode
+  webdavConfig: WebDavConfig
+  supabaseConfig: SupabaseConfig
+  lastSyncAt: string | null
+  lastSyncStatus: string | null
+  autoCheckUpdates: boolean
+  ignoredReleaseTag: string | null
+}
+
+export interface SyncMetadata {
+  sync_uuid?: string
+  updated_at?: string
+  deleted_at?: string | null
 }
 
 export interface ReminderItem {
@@ -81,7 +108,7 @@ export interface ReminderItem {
   done: boolean
 }
 
-export interface QuickNote {
+export interface QuickNote extends SyncMetadata {
   id: string
   student_id: number
   tag: string
@@ -89,7 +116,7 @@ export interface QuickNote {
   created_at: string
 }
 
-export interface Student {
+export interface Student extends SyncMetadata {
   id: number
   student_code: string
   name: string
@@ -133,9 +160,9 @@ export interface CreateStudentInput {
   hourly_rate?: number
 }
 
-export type UpdateStudentInput = Partial<Omit<Student, 'id' | 'created_at' | 'updated_at'>>
+export type UpdateStudentInput = Partial<Omit<Student, 'id' | 'created_at' | keyof SyncMetadata>>
 
-export interface Lesson {
+export interface Lesson extends SyncMetadata {
   id: number
   student_id: number
   lesson_datetime: string
@@ -165,7 +192,7 @@ export interface CreateLessonInput {
   feeAmount?: number
 }
 
-export interface Assessment {
+export interface Assessment extends SyncMetadata {
   id: number
   student_id: number
   exam_date: string
@@ -187,7 +214,7 @@ export interface CreateAssessmentInput {
   weak_points?: string
 }
 
-export interface Material {
+export interface Material extends SyncMetadata {
   id: number
   student_id: number
   lesson_id: number | null
@@ -206,7 +233,7 @@ export interface MaterialWithStudent extends Material {
   student_subject: string
 }
 
-export interface WeaknessReportDto {
+export interface WeaknessReportDto extends SyncMetadata {
   id: number
   student_id: number
   source_type: WeaknessSourceType
@@ -224,7 +251,7 @@ export interface SaveWeaknessReportInput {
   content: string
 }
 
-export interface LedgerEntry {
+export interface LedgerEntry extends SyncMetadata {
   id: number
   student_id: number
   lesson_id: number | null
@@ -271,7 +298,7 @@ export interface StudentDetailBundle {
   quickNotes: QuickNote[]
 }
 
-export interface TutorResumeDto {
+export interface TutorResumeDto extends SyncMetadata {
   id: number
   display_name: string
   tagline: string
@@ -344,10 +371,152 @@ export interface UploadedFilePayload {
   base64: string
 }
 
+export const syncTables = ['students', 'lessons', 'assessments', 'materials', 'weakness_reports', 'ledger_entries', 'tutor_resume', 'student_quick_notes'] as const
+export type SyncTable = typeof syncTables[number]
+
+interface SnapshotReferences {
+  student_sync_uuid?: string | null
+  lesson_sync_uuid?: string | null
+}
+
+export interface SyncSnapshot {
+  version: number
+  exportedAt: string
+  deviceId: string
+  students: Student[]
+  lessons: Array<Lesson & SnapshotReferences>
+  assessments: Array<Assessment & SnapshotReferences>
+  materials: Array<Material & SnapshotReferences>
+  weakness_reports: Array<WeaknessReportDto & SnapshotReferences>
+  ledger_entries: Array<LedgerEntry & SnapshotReferences>
+  tutor_resume: TutorResumeDto | null
+  student_quick_notes: Array<QuickNote & SnapshotReferences>
+  prep_notes: Array<PrepNoteItem & SnapshotReferences>
+}
+
+type SnapshotRow = Student | Lesson | Assessment | Material | WeaknessReportDto | LedgerEntry | TutorResumeDto | QuickNote | PrepNoteItem
+export type SnapshotChange = { table: SyncTable | 'prep_notes'; row: SnapshotRow; exists: boolean }
+
+export function snapshotTime(value: string | undefined): number {
+  const time = Date.parse((value ?? '').replace(' ', 'T'))
+  if (!Number.isFinite(time)) throw new Error('Invalid snapshot timestamp')
+  return time
+}
+
+// Resolve relationships before applying changes. Device-local numeric IDs never identify remote parents.
+export function planSnapshotMerge(local: SyncSnapshot, incoming: SyncSnapshot) {
+  if (incoming?.version !== 1) throw new Error('Unsupported snapshot version')
+  let conflicts = 0
+  const changes: SnapshotChange[] = []
+  const students = new Map(local.students.map(row => [row.sync_uuid, row.id]))
+  const lessons = new Map(local.lessons.map(row => [row.sync_uuid, row.id]))
+  const studentCodes = new Map(local.students.map(row => [row.student_code, row.sync_uuid]))
+  const remoteStudents = new Map(incoming.students.map(row => [row.id, row.sync_uuid]))
+  const remoteLessons = new Map(incoming.lessons.map(row => [row.id, row.sync_uuid]))
+  function parent(id: number | null, uuid: string | null | undefined, kind: 'student' | 'lesson') {
+    if (id === null && !uuid) return null
+    const identity = uuid ?? (kind === 'student' ? remoteStudents : remoteLessons).get(id!)
+    const localId = identity && (kind === 'student' ? students : lessons).get(identity)
+    if (typeof localId === 'number') return localId
+    if (kind === 'lesson') return null
+    throw new Error('Snapshot references an unknown student')
+  }
+  for (const table of syncTables) {
+    const source = table === 'tutor_resume' ? (incoming.tutor_resume ? [incoming.tutor_resume] : []) : incoming[table]
+    const destination = table === 'tutor_resume' ? (local.tutor_resume ? [local.tutor_resume] : []) : local[table]
+    if (!Array.isArray(source)) throw new Error('Missing snapshot table ' + table)
+    const byUuid = new Map(destination.map(row => [row.sync_uuid, row] as const))
+    const ids = new Set(destination.map(row => row.id))
+    const seen = new Set<string>()
+    let nextId = destination.reduce((max, row) => typeof row.id === 'number' ? Math.max(max, row.id) : max, 0)
+    for (const sourceRow of source) {
+      const uuid = sourceRow.sync_uuid
+      if (typeof uuid !== 'string' || !uuid || seen.has(uuid)) throw new Error('Invalid sync identity in ' + table)
+      seen.add(uuid)
+      const current = table === 'tutor_resume' ? local.tutor_resume : byUuid.get(uuid)
+      const row = { ...sourceRow }
+      if ('student_id' in row) row.student_id = parent(row.student_id, row.student_sync_uuid, 'student')!
+      if ('lesson_id' in row) row.lesson_id = parent(row.lesson_id, row.lesson_sync_uuid, 'lesson')
+      if (current) row.id = current.id
+      else if (table === 'tutor_resume') row.id = 1
+      else if (table === 'student_quick_notes') {
+        if (typeof row.id !== 'string' || !row.id || ids.has(row.id)) row.id = 'qn_' + crypto.randomUUID()
+      } else row.id = ++nextId
+      ids.add(row.id)
+      if (table === 'students') students.set(uuid, Number(row.id))
+      if (table === 'lessons') lessons.set(uuid, Number(row.id))
+      if ('student_code' in row) {
+        const owner = studentCodes.get(row.student_code)
+        if (owner && owner !== uuid) {
+          const base = row.student_code + '-' + uuid
+          row.student_code = base
+          let suffix = 1
+          while (studentCodes.has(row.student_code) && studentCodes.get(row.student_code) !== uuid) row.student_code = base + '-' + suffix++
+        }
+      }
+      const time = snapshotTime(row.updated_at)
+      if (current && time <= snapshotTime(current.updated_at)) {
+        if (time < snapshotTime(current.updated_at) || Object.entries(row).some(([key, value]) =>
+          key !== 'student_sync_uuid' && key !== 'lesson_sync_uuid' &&
+          JSON.stringify(value) !== JSON.stringify(Reflect.get(current, key)))) conflicts++
+        continue
+      }
+      if ('student_code' in row) studentCodes.set(row.student_code, uuid)
+      changes.push({ table, row, exists: Boolean(current) })
+    }
+  }
+  if (!Array.isArray(incoming.prep_notes)) throw new Error('Missing prep notes')
+  const notes = new Map(local.prep_notes.map(note => [note.id, note]))
+  for (const note of incoming.prep_notes) {
+    if (!note.id || typeof note.title !== 'string' || typeof note.content !== 'string') throw new Error('Invalid prep note')
+    const current = notes.get(note.id)
+    const time = snapshotTime(note.updatedAt)
+    if (current && time <= snapshotTime(current.updatedAt)) continue
+    const studentId = note.studentId === null || (!note.student_sync_uuid && !remoteStudents.has(note.studentId))
+      ? null : parent(note.studentId, note.student_sync_uuid, 'student')
+    const row = { id: note.id, title: note.title, studentId, content: note.content, updatedAt: note.updatedAt }
+    changes.push({ table: 'prep_notes', row, exists: Boolean(current) })
+    notes.set(row.id, row)
+  }
+  const updated = changes.filter(change => change.exists).length
+  return { changes, inserted: changes.length - updated, updated, conflicts }
+}
+
+export interface BackupExportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  recordCount?: number
+  error?: string
+}
+
+export interface BackupImportResult {
+  ok: boolean
+  canceled?: boolean
+  importedCount?: number
+  mergedCount?: number
+  error?: string
+}
+
+export interface SaveSyncCredentialsInput {
+  syncMode?: SyncMode
+  webdav?: { url: string; username: string; password?: string; remotePath: string }
+  supabase?: { url: string; anonKey?: string; bucketName: string }
+}
+
+export interface SyncCredentialsStatus {
+  hasWebdavPassword: boolean
+  hasSupabaseKey: boolean
+}
+
 export interface TutorBuddyApi {
   getAppVersion(): Promise<string>
   getBootstrap(): Promise<BootstrapData>
   updateSettings(patch: Partial<UiSettings>): Promise<UiSettings>
+  exportLocalBackup(): Promise<BackupExportResult>
+  importLocalBackup(): Promise<BackupImportResult>
+  saveSyncConfig(input: SaveSyncCredentialsInput): Promise<UiSettings>
+  getSyncCredentialsStatus(): Promise<SyncCredentialsStatus>
   getDataRootInfo(): Promise<DataRootInfo>
   chooseDataRootDir(): Promise<{ changed: boolean; dataRoot: DataRootInfo }>
   openInExplorer(relativePath?: string): Promise<{ ok: boolean; error?: string }>

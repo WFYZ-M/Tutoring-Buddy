@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { DatabaseSync } from 'node:sqlite'
 import { TutorDatabase } from '../src/main/db'
 import { copyFilesToStudentFolder, writeUploadedFilesToStudentFolder } from '../src/main/files'
 import { isHighSchoolGrade, parseStudentReminders } from '../src/renderer/utils/format'
@@ -157,5 +158,90 @@ test('quick notes ordering, cascade delete, and UiSettings persistence', () => {
     db.close()
   } finally {
     try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+})
+
+test('migrates a legacy SQLite database and backfills unique sync metadata', () => {  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-migrate-'))
+  const dbPath = join(tempBase, 'legacy.db')
+  try {
+    const legacy = new DatabaseSync(dbPath)
+    legacy.exec(`CREATE TABLE students (id INTEGER PRIMARY KEY, student_code TEXT UNIQUE, name TEXT, created_at TEXT, updated_at TEXT);
+      INSERT INTO students (id, student_code, name, created_at, updated_at) VALUES (1, 'S001', 'Legacy', '2020-01-01', '');`)
+    legacy.close()
+    const db = new TutorDatabase(dbPath, tempBase)
+    const migrated = db.listStudents()[0]
+    assert.equal(migrated.name, 'Legacy')
+    assert.match(migrated.sync_uuid ?? '', /^[0-9a-f-]{36}$/i)
+    assert.equal(migrated.updated_at, '2020-01-01')
+    assert.equal(migrated.deleted_at, null)
+    db.close()
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
+  }
+})
+
+test('sync settings persist and snapshots omit API keys and sync credentials', () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-snapshot-'))
+  try {
+    const info = ensureTutorDeskDirs(join(tempBase, 'TutorDesk'))
+    const db = new TutorDatabase(info.dbPath, info.dataRootPath)
+    db.saveSyncConfig({ syncMode: 'webdav', webdav: { url: 'https://example.invalid/dav', username: 'teacher', password: 'webdav-secret', remotePath: '/TutorDeskSync' }, supabase: { url: 'https://example.invalid', anonKey: 'supabase-secret', bucketName: 'tutor-files' } })
+    const settings = db.getSettings()
+    assert.equal(settings.syncMode, 'webdav')
+    assert.match(settings.webdavConfig.encryptedPassword, /^(enc:v1:|plain:)/)
+    assert.match(settings.supabaseConfig.anonKey, /^(enc:v1:|plain:)/)
+    assert.deepEqual(db.getSyncCredentialsStatus(), { hasWebdavPassword: true, hasSupabaseKey: true })
+    db.saveApiProfile({ name: 'test', base_url: 'https://api.example.invalid/v1', model_name: 'test', api_key: 'profile-secret' })
+    const snapshot = db.exportSyncSnapshot()
+    const encoded = JSON.stringify(snapshot)
+    assert.equal('api_profiles' in snapshot, false)
+    assert.equal(encoded.includes('webdav-secret'), false)
+    assert.equal(encoded.includes('supabase-secret'), false)
+    assert.equal(encoded.includes('profile-secret'), false)
+    db.close()
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
+  }
+})
+
+test('soft deletion hides records and snapshot merge is idempotent', () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-merge-'))
+  try {
+    const info = ensureTutorDeskDirs(join(tempBase, 'TutorDesk'))
+    const db = new TutorDatabase(info.dbPath, info.dataRootPath)
+    const student = db.createStudent({ name: 'Sync test', grade: 'Grade 10', electives: '' }).student
+    const note = db.createQuickNote({ student_id: student.id, content: 'keep for merge' })
+    const snapshot = db.exportSyncSnapshot()
+    const merged = db.mergeSyncSnapshot(snapshot)
+    assert.equal(merged.inserted, 0)
+    assert.equal(db.mergeSyncSnapshot(snapshot).inserted, 0)
+    db.deleteStudent(student.id)
+    assert.equal(db.getStudent(student.id), null)
+    assert.equal(db.listQuickNotes(student.id).length, 0)
+    const deletedSnapshot = db.exportSyncSnapshot(true)
+    assert.ok(deletedSnapshot.student_quick_notes.some((row) => row.id === note.id && row.deleted_at))
+    db.close()
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
+  }
+})
+
+test('soft-deleted student codes stay reserved and never collide on recreate', () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-code-'))
+  try {
+    const info = ensureTutorDeskDirs(join(tempBase, 'TutorDesk'))
+    const db = new TutorDatabase(info.dbPath, info.dataRootPath)
+    const seeded = db.listStudents()
+    assert.ok(seeded.length > 0)
+    const deletedCode = seeded[seeded.length - 1].student_code
+    for (const student of seeded) db.deleteStudent(student.id)
+    assert.equal(db.listStudents().length, 0)
+    const fresh = db.createStudent({ name: 'Recreated student' }).student
+    assert.notEqual(fresh.student_code, deletedCode)
+    assert.match(fresh.sync_uuid ?? '', /^[0-9a-f-]{36}$/i)
+    assert.equal(db.listStudents().length, 1)
+    db.close()
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
   }
 })
