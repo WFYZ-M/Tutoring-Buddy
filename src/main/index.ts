@@ -290,8 +290,10 @@ async function checkRenderer(shot?: AuditShot) {
     check(box.width > 0 && box.height > 0 && !(button as HTMLButtonElement).disabled, 'Backup button not usable: ' + text)
   }
 
-  // Settings › About: auto-check switch persists; manual check resolves quietly in placeholder/offline mode.
+  // Settings › About: auto-check switch persists; manual check resolves quietly (smoke runs are forced offline).
   await section('about', () => document.querySelector('[data-testid="app-version"]') && buttonByText('立即检查更新'))
+  // The About pill must show the 4-segment build version (package.json build.buildVersion), never the 3-segment semver.
+  await wait(() => /^v\d+\.\d+\.\d+\.\d+$/.test(document.querySelector('[data-testid="app-version"]')?.textContent?.trim() ?? ''), 'four-segment app version')
   const autoCheck = get('[role="switch"][aria-label="启动时自动检查更新"]')
   const autoCheckInitial = autoCheck.getAttribute('aria-checked') === 'true'
   for (const enabled of [!autoCheckInitial, autoCheckInitial]) {

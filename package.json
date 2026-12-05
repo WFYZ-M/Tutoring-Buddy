@@ -1,8 +1,17 @@
 {
   "name": "tutoring-buddy",
   "productName": "Tutoring Buddy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Windows 本地优先一对一家教辅助工作台",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WFYZ-M/Tutoring-Buddy.git"
+  },
+  "homepage": "https://github.com/WFYZ-M/Tutoring-Buddy#readme",
+  "bugs": {
+    "url": "https://github.com/WFYZ-M/Tutoring-Buddy/issues"
+  },
   "main": "./out/main/index.js",
   "scripts": {
     "postinstall": "node scripts/ensure-electron.cjs",
@@ -47,6 +56,8 @@
   "build": {
     "appId": "com.tutordesk.tutoringbuddy",
     "productName": "Tutoring Buddy",
+    "buildVersion": "1.2.0.1",
+    "copyright": "Copyright (c) 2026 WFYZ-M",
     "directories": {
       "output": "release"
     },
@@ -64,7 +75,10 @@
       {
         "from": "build",
         "to": "build",
-        "filter": ["icon.ico", "icon_512.png"]
+        "filter": [
+          "icon.ico",
+          "icon_512.png"
+        ]
       }
     ],
     "win": {
@@ -74,6 +88,16 @@
         "portable",
         "dir"
       ]
-    }
+    },
+    "portable": {
+      "artifactName": "TutoringBuddy_v1.2.0.1_Portable_x64.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "WFYZ-M",
+        "repo": "Tutoring-Buddy"
+      }
+    ]
   }
 }

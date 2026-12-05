@@ -12,13 +12,13 @@ export type AppPlatform = 'electron' | 'capacitor' | 'pwa'
 
 /* ------------------------------------------------------------------ */
 /* GitHub Releases check (browser / PWA / Capacitor adapter)           */
-/* Kept in sync with src/main/updateChecker.ts; see Step 4 for wiring. */
+/* Kept in sync with src/main/updateChecker.ts (WFYZ-M/Tutoring-Buddy).*/
 /* ------------------------------------------------------------------ */
 
-const UPDATE_OWNER = 'GITHUB_OWNER_PLACEHOLDER'
-const UPDATE_REPO = 'GITHUB_REPO_PLACEHOLDER'
+const UPDATE_OWNER: string = 'WFYZ-M'
+const UPDATE_REPO: string = 'Tutoring-Buddy'
 const UPDATE_TIMEOUT_MS = 5000
-const UPDATE_CURRENT_VERSION = '1.2.0'
+const UPDATE_CURRENT_VERSION = '1.2.0.1'
 
 function compareVersionStrings(a: string, b: string): number {
   const parse = (value: string): number[] => {

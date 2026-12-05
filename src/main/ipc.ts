@@ -117,17 +117,68 @@ export function restartSyncScheduler(ctx: AppRuntimeContext): void {
   unrefTimer(syncIntervalTimer)
 }
 
-function resolveAppVersion(): string {
+/** Injected by electron.vite.config.ts from package.json (`build.buildVersion || version`). */
+declare const __TB_BUILD_VERSION__: string | undefined
+
+let resolvedAppVersion: string | null = null
+
+function readPackageJsonVersion(dir: string): { buildVersion?: string; version?: string } | null {
   try {
-    return app.getVersion()
-  } catch {
-    try {
-      const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version?: string }
-      return packageJson.version || '0.0.0'
-    } catch {
-      return '0.0.0'
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      version?: unknown
+      build?: { buildVersion?: unknown }
     }
+    return {
+      buildVersion: typeof pkg.build?.buildVersion === 'string' ? pkg.build.buildVersion.trim() : undefined,
+      version: typeof pkg.version === 'string' ? pkg.version.trim() : undefined
+    }
+  } catch {
+    return null
   }
+}
+
+/**
+ * Four-segment release version (e.g. 1.2.0.1) shown in Settings › About and compared against GitHub tags.
+ * Order: package.json `build.buildVersion` → compile-time constant → package.json `version` → app.getVersion().
+ * electron-builder strips the `build` block from the packaged package.json, so the compile-time constant
+ * keeps the installed app on 1.2.0.1 instead of falling back to the 3-segment semver (which would flag itself as outdated).
+ */
+function resolveAppVersion(): string {
+  if (resolvedAppVersion) return resolvedAppVersion
+  const dirs: string[] = []
+  let packaged = false
+  try {
+    packaged = app.isPackaged
+    dirs.push(app.getAppPath())
+  } catch {
+    // app path is unavailable outside Electron; fall through to cwd.
+  }
+  // Dev runs may start from the repo root; a packaged app must never pick up an unrelated cwd package.json.
+  if (!packaged) dirs.push(process.cwd())
+  const packages = dirs.map(readPackageJsonVersion).filter((pkg): pkg is NonNullable<typeof pkg> => pkg !== null)
+  const compiled = typeof __TB_BUILD_VERSION__ === 'string' ? __TB_BUILD_VERSION__.trim() : ''
+  let fallback = ''
+  try {
+    fallback = app.getVersion()
+  } catch {
+    fallback = ''
+  }
+  resolvedAppVersion =
+    packages.find((pkg) => pkg.buildVersion)?.buildVersion ||
+    compiled ||
+    packages.find((pkg) => pkg.version)?.version ||
+    fallback ||
+    '0.0.0'
+  return resolvedAppVersion
+}
+
+/** Smoke/audit automation must never reach GitHub: manual checks resolve as offline, background ones stay silent. */
+const offlineAutomationFetch = (async () => {
+  throw new TypeError('Network disabled during automated smoke/audit runs')
+}) as unknown as typeof fetch
+
+function isAutomationRun(): boolean {
+  return Boolean(process.env['TB_SMOKE_TEST'] || process.env['TB_AUDIT_SHOTS_DIR'])
 }
 
 export function registerTutorIpc(ctx: AppRuntimeContext): void {
@@ -136,10 +187,15 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
     'tb:checkForUpdates',
     async (_e, options?: { manual?: boolean }): Promise<UpdateCheckResult> => {
       const settings = ctx.getDb().getSettings()
+      const automation = isAutomationRun()
+      if (automation && !options?.manual) {
+        return { status: 'up-to-date', currentVersion: resolveAppVersion(), checkedAt: new Date().toISOString() }
+      }
       const result = await checkForGitHubRelease({
         currentVersion: resolveAppVersion(),
         manual: options?.manual === true,
-        locale: settings.locale
+        locale: settings.locale,
+        ...(automation ? { fetchImpl: offlineAutomationFetch } : {})
       })
       if (!options?.manual && result.releaseTag && result.releaseTag === settings.ignoredReleaseTag) {
         return { ...result, ignored: true }

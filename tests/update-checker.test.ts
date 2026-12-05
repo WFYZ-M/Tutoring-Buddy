@@ -42,9 +42,33 @@ const RELEASE = {
   published_at: '2026-05-01T08:00:00Z'
 }
 
-test('repository constants stay replaceable placeholders for the release pipeline', () => {
-  assert.equal(GITHUB_OWNER, 'GITHUB_OWNER_PLACEHOLDER')
-  assert.equal(GITHUB_REPO, 'GITHUB_REPO_PLACEHOLDER')
+test('repository constants point at the public WFYZ-M/Tutoring-Buddy release channel', () => {
+  assert.equal(GITHUB_OWNER, 'WFYZ-M')
+  assert.equal(GITHUB_REPO, 'Tutoring-Buddy')
+  assert.ok(!GITHUB_OWNER.includes('PLACEHOLDER') && !GITHUB_REPO.includes('PLACEHOLDER'))
+})
+
+test('the default (unparameterised) check queries the public repository and treats v1.2.0.1 as current', async () => {
+  const calls: FetchCall[] = []
+  const fetchImpl = mockFetch(
+    async () =>
+      jsonResponse({
+        tag_name: 'v1.2.0.1',
+        name: 'Tutoring Buddy v1.2.0.1',
+        html_url: 'https://github.com/WFYZ-M/Tutoring-Buddy/releases/tag/v1.2.0.1'
+      }),
+    calls
+  )
+
+  const same = await checkForGitHubRelease({ currentVersion: '1.2.0.1', manual: true, fetchImpl })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'https://api.github.com/repos/WFYZ-M/Tutoring-Buddy/releases/latest')
+  assert.equal(same.status, 'up-to-date', 'the shipped build must not flag itself as outdated')
+  assert.equal(same.latestVersion, '1.2.0.1')
+
+  const older = await checkForGitHubRelease({ currentVersion: '1.2.0', manual: true, fetchImpl })
+  assert.equal(older.status, 'update-available', 'a 3-segment 1.2.0 build sees v1.2.0.1 as newer')
+  assert.equal(older.releaseUrl, 'https://github.com/WFYZ-M/Tutoring-Buddy/releases/tag/v1.2.0.1')
 })
 
 test('parseVersionTuple handles 3-segment, 4-segment, prefixes and suffixes', () => {
@@ -79,22 +103,28 @@ test('compareVersions ignores pre-release suffixes and compares numeric segments
 test('an unconfigured repository is silent for background checks and explicit for manual checks', async () => {
   const calls: FetchCall[] = []
   const fetchImpl = mockFetch(async () => jsonResponse(RELEASE), calls)
+  // Forks/self-hosted builds that have not filled in their repository yet.
+  const unconfigured = { owner: 'GITHUB_OWNER_PLACEHOLDER', repo: 'GITHUB_REPO_PLACEHOLDER' }
 
-  const background = await checkForGitHubRelease({ currentVersion: CURRENT, fetchImpl })
+  const background = await checkForGitHubRelease({ ...unconfigured, currentVersion: CURRENT, fetchImpl })
   assert.equal(background.status, 'up-to-date')
   assert.equal(background.currentVersion, CURRENT)
   assert.ok(background.checkedAt)
   assert.equal(calls.length, 0, 'background checks must not hit the network while unconfigured')
 
-  const manual = await checkForGitHubRelease({ currentVersion: CURRENT, manual: true, fetchImpl })
+  const manual = await checkForGitHubRelease({ ...unconfigured, currentVersion: CURRENT, manual: true, fetchImpl })
   assert.equal(manual.status, 'error')
   assert.ok(manual.error && manual.error.length > 0)
   assert.match(manual.error!, /更新通道/)
   assert.equal(calls.length, 0)
 
-  const manualEn = await checkForGitHubRelease({ currentVersion: CURRENT, manual: true, locale: 'en', fetchImpl })
+  const manualEn = await checkForGitHubRelease({ ...unconfigured, currentVersion: CURRENT, manual: true, locale: 'en', fetchImpl })
   assert.equal(manualEn.status, 'error')
   assert.match(manualEn.error!, /not configured/i)
+
+  const empty = await checkForGitHubRelease({ owner: '', repo: '', currentVersion: CURRENT, manual: true, fetchImpl })
+  assert.equal(empty.status, 'error')
+  assert.equal(calls.length, 0, 'blank owner/repo must not hit the network either')
 })
 
 test('checkForGitHubRelease reports a newer 4-segment release with metadata and caches it', async () => {
@@ -276,4 +306,23 @@ test('a hanging or synchronously throwing fetch still resolves to an error for m
     console.error = originalError
   }
   assert.equal(logged.length, 0)
+})
+
+test('package.json release metadata stays consistent with the update checker constants', async () => {
+  const { readFileSync } = await import('node:fs')
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string
+    repository?: { url?: string }
+    build: { buildVersion?: string; publish?: Array<{ provider: string; owner: string; repo: string }>; win?: { icon?: string }; portable?: { artifactName?: string } }
+  }
+  assert.equal(pkg.version, '1.2.0')
+  assert.equal(pkg.build.buildVersion, '1.2.0.1')
+  assert.equal(compareVersions(pkg.build.buildVersion!, pkg.version), 1)
+  assert.equal(pkg.repository?.url, `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}.git`)
+  assert.deepEqual(pkg.build.publish, [{ provider: 'github', owner: GITHUB_OWNER, repo: GITHUB_REPO }])
+  assert.equal(pkg.build.win?.icon, 'build/icon.ico')
+  assert.ok(
+    pkg.build.portable?.artifactName?.includes(`v${pkg.build.buildVersion}`),
+    'the portable artifact name must carry the 4-segment build version'
+  )
 })
