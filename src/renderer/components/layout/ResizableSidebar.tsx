@@ -178,8 +178,8 @@ export function ResizableSidebar({
             </span>
             <button
               type="button"
-              className="text-xs inline-flex items-center gap-1 hover:underline"
-              style={{ color: collapsed ? 'var(--sidebar-text)' : 'var(--accent)' }}
+              className="sidebar-new-btn text-xs inline-flex items-center gap-1 hover:underline"
+              style={{ color: 'var(--sidebar-text)' }}
               title={t('新建学生档案', 'New Student')}
               aria-label={t('新建学生档案', 'New Student')}
               onClick={onOpenCreateStudent}

@@ -62,12 +62,14 @@ const WORKSPACE_CSS = `
 .tb-ws .tb-bento > .quadrant-card, .tb-ws .tb-stage > .quadrant-card { min-height: 0; width: 100%; }
 .tb-ws .tb-tab-indicator { transition: transform var(--dur-normal, 220ms) var(--ease-spring-snappy, ${FLIP_EASE}), width var(--dur-normal, 220ms) var(--ease-spring-snappy, ${FLIP_EASE}); }
 .tb-ws .tb-tile-drag { cursor: grabbing; z-index: 5; box-shadow: 0 0 0 2px var(--accent-soft), var(--card-shadow); }
+.tb-ws .tb-l2-inner { padding-right: 4.5rem; padding-bottom: 4.5rem; }
 @container workspace (max-width: 44rem) {
   .tb-ws .tb-overview-grid { grid-template-columns: minmax(0, 1fr); width: 100%; }
   .tb-ws .tb-overview-grid .quadrant-card.is-collapsed { width: 100%; height: auto; min-height: 7.5rem; border-radius: 12px !important; }
   .tb-ws .tb-bento > * { grid-column: 1 / -1 !important; }
   .tb-ws .tb-dock-summary, .tb-ws .tb-header-meta, .tb-ws .tb-seg-label { display: none; }
-  .tb-ws .tb-l1, .tb-ws .tb-l2-inner { padding-left: .875rem; padding-right: .875rem; }
+  .tb-ws .tb-l1 { padding-left: .875rem; padding-right: .875rem; }
+  .tb-ws .tb-l2-inner { padding-left: .875rem; padding-right: 3.75rem; padding-bottom: 4.5rem; }
 }
 `
 
