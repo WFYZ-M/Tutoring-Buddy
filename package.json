@@ -51,6 +51,11 @@
       {
         "from": "database",
         "to": "database"
+      },
+      {
+        "from": "build",
+        "to": "build",
+        "filter": ["icon.ico", "icon_512.png"]
       }
     ],
     "win": {
