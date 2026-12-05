@@ -86,7 +86,7 @@ v1.2.0.1 主要能力：
 
 ### 移动端
 
-- **iPhone / iPad（PWA）**：使用 Safari 打开部署好的 Web 版本，点击「分享 → 添加到主屏幕」即可像原生 App 一样全屏使用；Service Worker 会缓存界面资源，离线时仍可打开并查看本地数据（数据保存在浏览器 IndexedDB）。
+- **iPhone / iPad（PWA 在线免部署直接使用）**：用 Safari 打开在线版 **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)**，点击底部「分享 → 添加到主屏幕」即可变成全屏 App；所有学生数据仅保存在你自己的手机浏览器本地（IndexedDB），断网也能打开使用。可通过「设置 → 数据与隐私」与电脑版用 `.json` 备份互导数据。
 - **Android（Capacitor）**：
   ```bash
   pnpm mobile:build     # 构建前端并同步到 android/ 工程（npx cap sync）
@@ -211,7 +211,7 @@ Pick a mode under **Settings → Cloud Sync** (default: **This device only**):
 
 ### Mobile
 
-- **iPhone / iPad (PWA)** — open the hosted web build in Safari and choose **Share → Add to Home Screen**. The service worker caches the app shell so it opens offline; data lives in the browser's IndexedDB.
+- **iPhone / iPad (PWA — ready to use online)**: Open **[https://wfyz-m.github.io/Tutoring-Buddy/](https://wfyz-m.github.io/Tutoring-Buddy/)** in Safari and tap **Share → Add to Home Screen**. The service worker caches the app shell for offline use, and all data stays private in your own device's IndexedDB. Transfer data with the desktop app via `.json` backup export/import under **Settings → Data & Privacy**.
 - **Android (Capacitor)**
   ```bash
   pnpm mobile:build     # build the renderer and sync it into android/ (npx cap sync)
