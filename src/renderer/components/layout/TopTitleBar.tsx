@@ -1,53 +1,81 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import type { BuddyMode } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
+import { CloseIcon, SearchIcon, SidebarToggleIcon, SparklesIcon } from '../common/Icons'
+
+const BRAND_ICONS: Record<BuddyMode, string> = {
+  turtle: './icons/turtle.png',
+  piggy: './icons/piggy.png',
+  duo: './icons/duo.png',
+  off: './icons/icon-192.png'
+}
 
 export function TopTitleBar(): React.ReactElement {
   const {
     t,
+    settings,
     searchQuery,
     setSearchQuery,
     activeApiProfile,
-    setActiveView,
-    setMobileSidebarOpen
+    setMobileSidebarOpen,
+    openSettings
   } = useTutor()
 
   const apiReady = Boolean(activeApiProfile?.api_key?.trim())
+  const [brandFailed, setBrandFailed] = useState(false)
+
+  useEffect(() => {
+    setBrandFailed(false)
+  }, [settings.buddyMode])
 
   return (
     <header className="titlebar">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
-          className="md:hidden btn-ghost px-2 py-1 text-xs"
+          className="md:hidden btn-ghost px-2 py-1 text-xs inline-flex items-center justify-center"
           aria-label={t('切换菜单', 'Toggle Menu')}
+          title={t('切换菜单', 'Toggle Menu')}
           onClick={() => setMobileSidebarOpen((v) => !v)}
         >
-          ☰
+          <SidebarToggleIcon size={16} />
         </button>
-        <div
-          className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0"
-          style={{ background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)' }}
-        >
-          TB
-        </div>
+        {brandFailed ? (
+          <div
+            className="rounded-md flex items-center justify-center font-bold shrink-0 select-none"
+            style={{
+              width: 26,
+              height: 26,
+              fontSize: '0.6875rem',
+              background: 'var(--accent-soft)',
+              color: 'var(--accent)',
+              border: '1px solid var(--accent-border)'
+            }}
+            aria-label="Tutoring Buddy"
+          >
+            TB
+          </div>
+        ) : (
+          <img
+            src={BRAND_ICONS[settings.buddyMode] ?? BRAND_ICONS.off}
+            alt="Tutoring Buddy"
+            width={26}
+            height={26}
+            className="rounded-md object-cover shrink-0"
+            style={{ width: 26, height: 26 }}
+            onError={() => setBrandFailed(true)}
+          />
+        )}
         <span className="font-semibold text-sm tracking-wide truncate">Tutoring Buddy</span>
       </div>
 
       <div className="flex-1 max-w-md hidden sm:flex items-center relative">
-        <svg
-          className="absolute left-3 w-3.5 h-3.5 pointer-events-none"
+        <span
+          className="absolute left-3 pointer-events-none inline-flex"
           style={{ color: 'var(--text-muted)' }}
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
         >
-          <circle cx="9" cy="9" r="6" />
-          <path d="M13.5 13.5L17.5 17.5" />
-        </svg>
+          <SearchIcon size={14} />
+        </span>
         <input
           id="globalSearchInput"
           type="text"
@@ -60,16 +88,17 @@ export function TopTitleBar(): React.ReactElement {
         {searchQuery ? (
           <button
             type="button"
-            className="absolute right-14 text-xs px-1"
+            className="absolute right-14 px-1 inline-flex items-center justify-center"
             style={{ color: 'var(--text-muted)' }}
             aria-label={t('清除搜索', 'Clear search')}
+            title={t('清除搜索', 'Clear search')}
             onClick={() => setSearchQuery('')}
           >
-            ✕
+            <CloseIcon size={12} />
           </button>
         ) : null}
         <span
-          className="absolute right-2.5 text-[11px] px-1.5 py-0.5 rounded pointer-events-none"
+          className="absolute right-2.5 text-[11px] px-1.5 py-0.5 rounded pointer-events-none tabular-nums"
           style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}
         >
           Ctrl+K
@@ -80,14 +109,16 @@ export function TopTitleBar(): React.ReactElement {
         <button
           type="button"
           className="btn-ghost text-xs flex items-center gap-1.5 py-1"
-          onClick={() => setActiveView('api')}
-          title={t('配置大模型 API', 'Configure AI API')}
+          onClick={() => openSettings('api')}
+          title={t('打开设置中心 · 模型 API', 'Open Settings · Model API')}
+          aria-label={t('打开模型 API 设置', 'Open Model API Settings')}
         >
+          <SparklesIcon size={14} />
           <span
             className="w-2 h-2 rounded-full shrink-0"
             style={{ background: apiReady ? 'var(--positive)' : 'var(--alert)' }}
           />
-          <span>
+          <span className="tabular-nums">
             {apiReady
               ? `AI · ${activeApiProfile?.model_name}`
               : t('AI API 未配置', 'AI API Not Set')}

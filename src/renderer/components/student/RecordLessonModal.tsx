@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useTutor } from '../../state/TutorContext'
+import { CloseIcon } from '../common/Icons'
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')
@@ -17,7 +18,7 @@ export function RecordLessonModal({
   open: boolean
   onClose: () => void
 }): React.ReactElement | null {
-  const { t, activeStudentBundle, refreshActiveStudent, showToast } = useTutor()
+  const { t, activeStudentBundle, refreshActiveStudent, showToast, emitBuddyEvent } = useTutor()
   const rate = activeStudentBundle?.student.hourly_rate || 200
 
   const [datetime, setDatetime] = useState(defaultDatetime())
@@ -67,6 +68,12 @@ export function RecordLessonModal({
         feeAmount: status === 'completed' ? feeAmount : 0
       })
       await refreshActiveStudent()
+      const offline = activeStudentBundle.student.teaching_mode !== 'online'
+      if (status === 'completed') {
+        emitBuddyEvent({ type: feeAmount > 0 ? 'money' : 'celebrate' })
+      } else {
+        emitBuddyEvent({ type: offline ? 'commute' : 'standing' })
+      }
       showToast(t('已记录本次课时并同步入账', 'Lesson logged & income recorded'))
       onClose()
     } catch (err) {
@@ -96,12 +103,13 @@ export function RecordLessonModal({
           </h3>
           <button
             type="button"
-            className="text-sm"
+            className="inline-flex items-center"
             style={{ color: 'var(--text-secondary)' }}
             aria-label={t('关闭', 'Close')}
+            title={t('关闭', 'Close')}
             onClick={onClose}
           >
-            ✕
+            <CloseIcon size={15} />
           </button>
         </div>
         <div className="space-y-3">
@@ -112,7 +120,7 @@ export function RecordLessonModal({
             <input
               id="rl-date"
               type="text"
-              className="input-dark"
+              className="input-dark tabular-nums"
               placeholder="2026-12-06 14:00"
               value={datetime}
               onChange={(e) => setDatetime(e.target.value)}
