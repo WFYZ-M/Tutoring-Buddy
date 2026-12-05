@@ -15,8 +15,8 @@ export function ApiSettingsView(): React.ReactElement {
         <h1 className="text-xl font-semibold">{t('大模型 API 设置', 'AI Model API Settings')}</h1>
         <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
           {t(
-            '采用 OpenAI 兼容协议，支持 DeepSeek、GPT、Gemini、通义千问及各类第三方中转站（密钥仅保存在本地）',
-            'OpenAI-compatible protocol supporting DeepSeek, GPT, Gemini, Qwen, and custom API relays (keys stored locally only)'
+            '采用 OpenAI 兼容协议，支持 DeepSeek、GPT、Gemini、通义千问及各类自定义 OpenAI 兼容端点（密钥仅保存在本地）',
+            'OpenAI-compatible protocol supporting DeepSeek, GPT, Gemini, Qwen, and custom OpenAI-compatible endpoints (keys stored locally only)'
           )}
         </p>
       </div>

@@ -82,7 +82,7 @@ const SECTIONS: SectionMeta[] = [
     en: 'AI API',
     descZh: 'OpenAI 兼容接口：配置、测试与切换。',
     descEn: 'OpenAI-compatible profiles: configure, test and switch.',
-    kw: 'api ai model key openai deepseek gpt gemini qwen 大模型 模型 密钥 接口 中转',
+    kw: 'api ai model key openai deepseek gpt gemini qwen 大模型 模型 密钥 接口 端点',
     items: [
       { zh: '接口配置列表', en: 'API Profiles', kw: 'profile 配置 方案' },
       { zh: 'Base URL / 模型 / API Key', en: 'Base URL / Model / API Key', kw: 'url endpoint model key 地址 密钥' },
