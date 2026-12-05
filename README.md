@@ -133,6 +133,10 @@ Tutoring-Buddy/
 
 本项目基于 [MIT License](./LICENSE) 开源。
 
+### 致谢
+
+本项目由 **Antigravity**、**Claude** 与 **Codex** 协同构建完成。
+
 ---
 
 ## English
@@ -236,3 +240,7 @@ pnpm dist:win     # Windows portable + unpacked builds (release/)
 ### License
 
 Released under the [MIT License](./LICENSE).
+
+### Credits
+
+Built collaboratively with **Antigravity**, **Claude**, and **Codex**.
