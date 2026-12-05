@@ -3,6 +3,8 @@ import type { TutorBuddyApi } from '@shared/types'
 
 const tutorApi: TutorBuddyApi = {
   getAppVersion: () => ipcRenderer.invoke('tb:getAppVersion'),
+  checkForUpdates: (options) => ipcRenderer.invoke('tb:checkForUpdates', options),
+  openExternalUrl: (url) => ipcRenderer.invoke('tb:openExternalUrl', url),
   getBootstrap: () => ipcRenderer.invoke('tb:getBootstrap'),
   updateSettings: (patch) => ipcRenderer.invoke('tb:updateSettings', patch),
   exportLocalBackup: () => ipcRenderer.invoke('tb:exportLocalBackup'),

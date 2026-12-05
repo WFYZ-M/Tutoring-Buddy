@@ -4,11 +4,51 @@ import type {
   Lesson, LessonWithStudent, Material, MaterialCategory, MaterialWithStudent, PrepNoteItem,
   PublicLibraryFile, QuickNote, SaveApiProfileInput, SaveResumeInput, SaveSyncCredentialsInput,
   SaveWeaknessReportInput, Student, StudentDetailBundle, SyncCredentialsStatus, SyncRunResult, SyncTestResult,
-  TutorBuddyApi, TutorResumeDto, UiSettings, UpdateStudentInput, WeaknessReportDto, SyncSnapshot
+  TutorBuddyApi, TutorResumeDto, UiSettings, UpdateCheckResult, UpdateStudentInput, WeaknessReportDto, SyncSnapshot
 } from './types'
 import { planSnapshotMerge } from './types'
 
 export type AppPlatform = 'electron' | 'capacitor' | 'pwa'
+
+/* ------------------------------------------------------------------ */
+/* GitHub Releases check (browser / PWA / Capacitor adapter)           */
+/* Kept in sync with src/main/updateChecker.ts; see Step 4 for wiring. */
+/* ------------------------------------------------------------------ */
+
+const UPDATE_OWNER = 'GITHUB_OWNER_PLACEHOLDER'
+const UPDATE_REPO = 'GITHUB_REPO_PLACEHOLDER'
+const UPDATE_TIMEOUT_MS = 5000
+const UPDATE_CURRENT_VERSION = '1.2.0'
+
+function compareVersionStrings(a: string, b: string): number {
+  const parse = (value: string): number[] => {
+    const main = value.trim().replace(/^v/i, '').split(/[-+]/, 1)[0] ?? ''
+    const match = /^\d+(?:\.\d+)*/.exec(main)
+    return match ? match[0].split('.').map((part) => Number.parseInt(part, 10)) : []
+  }
+  const left = parse(a)
+  const right = parse(b)
+  const length = Math.max(left.length, right.length)
+  for (let i = 0; i < length; i += 1) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0)
+    if (diff !== 0) return diff > 0 ? 1 : -1
+  }
+  return 0
+}
+
+function browserUpdateMessages(locale: 'zh' | 'en') {
+  return locale === 'en'
+    ? {
+        notConfigured: 'The update channel is not configured yet; it will activate once a public release is published.',
+        network: 'Unable to reach the update server. Check your connection and try again.',
+        invalid: 'The update server returned an unrecognised response. Please try again later.'
+      }
+    : {
+        notConfigured: '更新通道尚未配置，正式版本发布后将自动生效。',
+        network: '暂时无法连接更新服务器，请检查网络后重试。',
+        invalid: '更新服务器返回了无法识别的数据，请稍后重试。'
+      }
+}
 
 type BrowserDb = { transaction(name: string, mode: IDBTransactionMode): IDBTransaction; close(): void }
 
@@ -157,7 +197,62 @@ export function createWebPlatformTutorApi(): TutorBuddyApi {
   }
   const api: TutorBuddyApi & { __webPlatformAdapter: true } = {
     __webPlatformAdapter: true,
-    getAppVersion: async () => '1.2.0',
+    getAppVersion: async () => UPDATE_CURRENT_VERSION,
+    checkForUpdates: async (options?: { manual?: boolean }): Promise<UpdateCheckResult> => {
+      const currentVersion = UPDATE_CURRENT_VERSION
+      const checkedAt = (): string => new Date().toISOString()
+      const messages = browserUpdateMessages((await settings()).locale === 'en' ? 'en' : 'zh')
+      const errorResult = (error: string): UpdateCheckResult => ({ status: 'error', currentVersion, checkedAt: checkedAt(), error })
+
+      if (UPDATE_OWNER.includes('PLACEHOLDER') || UPDATE_REPO.includes('PLACEHOLDER')) {
+        return options?.manual
+          ? errorResult(messages.notConfigured)
+          : { status: 'up-to-date', currentVersion, checkedAt: checkedAt() }
+      }
+
+      try {
+        const response = await bridge.request(
+          `https://api.github.com/repos/${encodeURIComponent(UPDATE_OWNER)}/${encodeURIComponent(UPDATE_REPO)}/releases/latest`,
+          {
+            method: 'GET',
+            headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Tutoring-Buddy' },
+            signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(UPDATE_TIMEOUT_MS)
+              : undefined
+          }
+        )
+        if (!response.ok) return errorResult(messages.network)
+        const payload = (await response.json()) as Record<string, unknown>
+        const tag = typeof payload?.tag_name === 'string' ? payload.tag_name.trim() : ''
+        if (!tag) return errorResult(messages.invalid)
+        const hasUpdate = compareVersionStrings(tag, currentVersion) > 0
+        return {
+          status: hasUpdate ? 'update-available' : 'up-to-date',
+          currentVersion,
+          latestVersion: tag.replace(/^v/i, ''),
+          releaseTag: tag,
+          releaseName: typeof payload.name === 'string' ? payload.name : undefined,
+          releaseNotes: typeof payload.body === 'string' ? payload.body : undefined,
+          releaseUrl: typeof payload.html_url === 'string' ? payload.html_url : undefined,
+          publishedAt: typeof payload.published_at === 'string' ? payload.published_at : undefined,
+          checkedAt: checkedAt()
+        }
+      } catch {
+        return errorResult(messages.network)
+      }
+    },
+    openExternalUrl: async (url: string) => {
+      try {
+        const parsed = new URL(url, window.location.href)
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return { ok: false, error: '仅允许打开 http/https 链接 / Only http(s) links can be opened' }
+        }
+        window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
+        return { ok: true }
+      } catch {
+        return { ok: false, error: '无效的链接地址 / Invalid link' }
+      }
+    },
     getBootstrap: async (): Promise<BootstrapData> => ({ dataRoot: { dataRootPath: 'browser://local', dbPath: 'indexeddb://tutoring-buddy', filesRootPath: 'opfs://files' }, settings: await settings(), students: await students(), activeStudentBundle: null, resume: await getResume(), apiProfiles: await bridge.db.all<ApiProfile>('api_profiles') }),
     updateSettings: async (patch) => { const next = { ...(await settings()), ...patch }; await saveSetting(next); return next },
     exportLocalBackup: async (): Promise<BackupExportResult> => {

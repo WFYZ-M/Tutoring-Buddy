@@ -20,6 +20,7 @@ import type {
   SyncTestResult,
   SaveWeaknessReportInput,
   UiSettings,
+  UpdateCheckResult,
   UpdateStudentInput,
   UploadedFilePayload
 } from '@shared/types'
@@ -37,6 +38,7 @@ import { generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } f
 import { ensureTutorDeskDirs, resolveInsideDataRoot, saveCustomDataRootPath } from './paths'
 import { syncWithWebDav, testWebDavConnection } from './sync/webdavSync'
 import { syncWithSupabase, testSupabaseConnection } from './sync/supabaseSync'
+import { checkForGitHubRelease, scheduleStartupUpdateCheck } from './updateChecker'
 
 export interface AppRuntimeContext {
   getDb(): TutorDatabase
@@ -115,17 +117,46 @@ export function restartSyncScheduler(ctx: AppRuntimeContext): void {
   unrefTimer(syncIntervalTimer)
 }
 
-export function registerTutorIpc(ctx: AppRuntimeContext): void {
-  ipcMain.handle('tb:getAppVersion', (): string => {
+function resolveAppVersion(): string {
+  try {
+    return app.getVersion()
+  } catch {
     try {
-      return app.getVersion()
+      const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version?: string }
+      return packageJson.version || '0.0.0'
     } catch {
-      try {
-        const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version?: string }
-        return packageJson.version || '0.0.0'
-      } catch {
-        return '0.0.0'
+      return '0.0.0'
+    }
+  }
+}
+
+export function registerTutorIpc(ctx: AppRuntimeContext): void {
+  ipcMain.handle('tb:getAppVersion', (): string => resolveAppVersion())
+  ipcMain.handle(
+    'tb:checkForUpdates',
+    async (_e, options?: { manual?: boolean }): Promise<UpdateCheckResult> => {
+      const settings = ctx.getDb().getSettings()
+      const result = await checkForGitHubRelease({
+        currentVersion: resolveAppVersion(),
+        manual: options?.manual === true,
+        locale: settings.locale
+      })
+      if (!options?.manual && result.releaseTag && result.releaseTag === settings.ignoredReleaseTag) {
+        return { ...result, ignored: true }
       }
+      return result
+    }
+  )
+  ipcMain.handle('tb:openExternalUrl', async (_e, url: string) => {
+    try {
+      const parsed = new URL(String(url))
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return { ok: false, error: '仅允许打开 http/https 链接 / Only http(s) links can be opened' }
+      }
+      await shell.openExternal(parsed.toString())
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
   })
   ipcMain.handle('tb:getBootstrap', (): BootstrapData => {
@@ -520,6 +551,15 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
 
   // Start the background scheduler for the persisted mode (no-op when sync is off).
   restartSyncScheduler(ctx)
+
+  // Silent release check ~3s after startup: skipped in smoke/audit automation and when the user opted out.
+  scheduleStartupUpdateCheck({
+    currentVersion: resolveAppVersion(),
+    autoCheckUpdates: ctx.getDb().getSettings().autoCheckUpdates,
+    locale: ctx.getDb().getSettings().locale,
+    isSmokeTest: Boolean(process.env['TB_SMOKE_TEST']),
+    isAudit: Boolean(process.env['TB_AUDIT_SHOTS_DIR'])
+  })
 }
 
 export { ensureTutorDeskDirs }
