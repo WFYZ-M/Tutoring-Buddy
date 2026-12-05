@@ -1,10 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { planSnapshotMerge, syncTables } from '@shared/types'
 import { ALL_THEMES } from '@shared/themes'
 import type {
   ApiProfile,
   Assessment,
+  BackupExportResult,
+  BackupImportResult,
   BuddyEdge,
   BuddyMode,
   CreateAssessmentInput,
@@ -23,6 +27,10 @@ import type {
   QuadrantId,
   QuickNote,
   SaveApiProfileInput,
+  SaveSyncCredentialsInput,
+  SyncCredentialsStatus,
+  SyncSnapshot,
+  SyncMode,
   SaveResumeInput,
   SaveWeaknessReportInput,
   Student,
@@ -66,7 +74,36 @@ const DEFAULT_SETTINGS: UiSettings = {
   buddyEventReaction: true,
   buddyNapEnabled: true,
   buddyAnchor: { edge: 'right', ratio: 0.85 },
-  buddySnoozeUntil: null
+  buddySnoozeUntil: null,
+  syncMode: 'none',
+  webdavConfig: { url: '', username: '', encryptedPassword: '', remotePath: '/TutorDeskSync' },
+  supabaseConfig: { url: '', anonKey: '', bucketName: 'tutor-files' },
+  lastSyncAt: null,
+  lastSyncStatus: null,
+  autoCheckUpdates: true,
+  ignoredReleaseTag: null
+}
+
+const SYNC_TABLES = syncTables
+const nowIsoOrLocal = (): string => new Date().toISOString()
+
+function encryptSecret(plain: string): string {
+  try {
+    const safeStorage = require('electron').safeStorage as { isEncryptionAvailable?: () => boolean; encryptString?: (value: string) => Buffer } | undefined
+    if (safeStorage?.isEncryptionAvailable?.()) return `enc:v1:${safeStorage.encryptString!(plain).toString('base64')}`
+  } catch { /* Running in a non-Electron process. */ }
+  return `plain:${Buffer.from(plain, 'utf8').toString('base64')}`
+}
+
+function decryptSecret(stored: string): string {
+  if (stored.startsWith('plain:')) return Buffer.from(stored.slice(6), 'base64').toString('utf8')
+  if (stored.startsWith('enc:v1:')) {
+    try {
+      const safeStorage = require('electron').safeStorage as { decryptString?: (value: Buffer) => string } | undefined
+      return safeStorage?.decryptString?.(Buffer.from(stored.slice(7), 'base64')) ?? ''
+    } catch { return '' }
+  }
+  return ''
 }
 
 function parseJsonArray(raw: string | null | undefined): string[] {
@@ -121,7 +158,7 @@ export class TutorDatabase {
 
   private initSchema(): void {
     const schemaSql = readFileSync(resolveSchemaSqlPath(), 'utf8')
-    this.db.exec(schemaSql)
+    this.db.exec(schemaSql.replace(/^CREATE UNIQUE INDEX IF NOT EXISTS idx_(?:students|lessons|assessments|materials|weakness_reports|ledger_entries|tutor_resume|student_quick_notes)_sync_uuid.*;\s*$/gm, ''))
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS app_settings (
         key   TEXT PRIMARY KEY,
@@ -152,6 +189,33 @@ export class TutorDatabase {
     }
     if (!cols.has('reminders_json')) {
       this.db.exec("ALTER TABLE students ADD COLUMN reminders_json TEXT DEFAULT '[]'")
+    }
+    for (const table of SYNC_TABLES) {
+      const columns = new Set((this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((column) => column.name))
+      if (!columns.has('sync_uuid')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN sync_uuid TEXT`)
+      if (!columns.has('updated_at')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN updated_at TEXT`)
+      if (!columns.has('deleted_at')) this.db.exec(`ALTER TABLE ${table} ADD COLUMN deleted_at TEXT DEFAULT NULL`)
+      const hasCreatedAt = columns.has('created_at')
+      const missingIds = this.db.prepare(`SELECT id FROM ${table} WHERE sync_uuid IS NULL OR sync_uuid = ''`).all() as Array<{ id: number | string }>
+      const backfillUuid = this.db.prepare(`UPDATE ${table} SET sync_uuid = ? WHERE id = ?`)
+      for (const row of missingIds) backfillUuid.run(randomUUID(), row.id)
+      this.db.exec(`UPDATE ${table} SET updated_at = COALESCE(NULLIF(updated_at, ''), ${hasCreatedAt ? "created_at, " : ''}datetime('now', 'localtime'))`)
+      this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${table}_sync_uuid ON ${table}(sync_uuid)`)
+      this.db.exec(`
+        CREATE TRIGGER IF NOT EXISTS trg_${table}_sync_insert AFTER INSERT ON ${table}
+        WHEN NEW.sync_uuid IS NULL OR NEW.sync_uuid = '' OR NEW.updated_at IS NULL OR NEW.updated_at = ''
+        BEGIN
+          UPDATE ${table} SET
+            sync_uuid = COALESCE(NULLIF(NEW.sync_uuid, ''), lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-a' || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+            updated_at = COALESCE(NULLIF(NEW.updated_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+          WHERE id = NEW.id;
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_${table}_sync_update AFTER UPDATE ON ${table}
+        WHEN NEW.updated_at IS OLD.updated_at
+        BEGIN
+          UPDATE ${table} SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = NEW.id;
+        END;
+      `)
     }
   }
 
@@ -197,7 +261,14 @@ export class TutorDatabase {
         buddyAnchor: parsed.buddyAnchor && typeof parsed.buddyAnchor === 'object' && VALID_BUDDY_EDGES.includes(parsed.buddyAnchor.edge) && Number.isFinite(parsed.buddyAnchor.ratio)
           ? { edge: parsed.buddyAnchor.edge, ratio: Math.min(0.95, Math.max(0.05, parsed.buddyAnchor.ratio)) }
           : DEFAULT_SETTINGS.buddyAnchor,
-        buddySnoozeUntil: typeof parsed.buddySnoozeUntil === 'number' && Number.isFinite(parsed.buddySnoozeUntil) && parsed.buddySnoozeUntil >= 0 ? parsed.buddySnoozeUntil : null
+        buddySnoozeUntil: typeof parsed.buddySnoozeUntil === 'number' && Number.isFinite(parsed.buddySnoozeUntil) && parsed.buddySnoozeUntil >= 0 ? parsed.buddySnoozeUntil : null,
+        syncMode: parsed.syncMode === 'webdav' || parsed.syncMode === 'supabase' ? parsed.syncMode : 'none',
+        webdavConfig: { ...DEFAULT_SETTINGS.webdavConfig, ...(parsed.webdavConfig ?? {}) },
+        supabaseConfig: { ...DEFAULT_SETTINGS.supabaseConfig, ...(parsed.supabaseConfig ?? {}) },
+        lastSyncAt: parsed.lastSyncAt ?? null,
+        lastSyncStatus: parsed.lastSyncStatus ?? null,
+        autoCheckUpdates: typeof parsed.autoCheckUpdates === 'boolean' ? parsed.autoCheckUpdates : true,
+        ignoredReleaseTag: parsed.ignoredReleaseTag ?? null
       }
     } catch {
       return { ...DEFAULT_SETTINGS }
@@ -225,27 +296,72 @@ export class TutorDatabase {
     return next
   }
 
+  public saveSyncConfig(input: SaveSyncCredentialsInput): UiSettings {
+    const current = this.getSettings()
+    const next = { ...current, syncMode: input.syncMode ?? current.syncMode }
+    if (input.webdav) {
+      next.webdavConfig = {
+        ...current.webdavConfig,
+        url: input.webdav.url,
+        username: input.webdav.username,
+        remotePath: input.webdav.remotePath,
+        encryptedPassword: input.webdav.password ? encryptSecret(input.webdav.password) : current.webdavConfig.encryptedPassword
+      }
+    }
+    if (input.supabase) {
+      next.supabaseConfig = {
+        ...current.supabaseConfig,
+        url: input.supabase.url,
+        bucketName: input.supabase.bucketName,
+        anonKey: input.supabase.anonKey ? encryptSecret(input.supabase.anonKey) : current.supabaseConfig.anonKey
+      }
+    }
+    return this.updateSettings(next)
+  }
+
+  public getSyncCredentialsStatus(): SyncCredentialsStatus {
+    const settings = this.getSettings()
+    return {
+      hasWebdavPassword: Boolean(settings.webdavConfig.encryptedPassword),
+      hasSupabaseKey: Boolean(settings.supabaseConfig.anonKey)
+    }
+  }
+
+  public getDecryptedSyncSecrets(): { webdavPassword: string; supabaseKey: string } {
+    const settings = this.getSettings()
+    return {
+      webdavPassword: decryptSecret(settings.webdavConfig.encryptedPassword),
+      supabaseKey: decryptSecret(settings.supabaseConfig.anonKey)
+    }
+  }
+
   public listStudents(): Student[] {
     return this.db
-      .prepare('SELECT * FROM students ORDER BY id ASC')
+      .prepare('SELECT * FROM students WHERE deleted_at IS NULL ORDER BY id ASC')
       .all() as unknown as Student[]
   }
 
   public getStudent(studentId: number): Student | null {
-    const row = this.db.prepare('SELECT * FROM students WHERE id = ?').get(studentId) as unknown as
+    const row = this.db.prepare('SELECT * FROM students WHERE id = ? AND deleted_at IS NULL').get(studentId) as unknown as
       | Student
       | undefined
     return row ?? null
   }
 
   private nextStudentCode(): string {
-    const rows = this.db.prepare('SELECT student_code FROM students').all() as Array<{ student_code: string }>
+    const rows = this.db.prepare('SELECT student_code FROM students WHERE deleted_at IS NULL').all() as Array<{ student_code: string }>
+    const taken = new Set(
+      (this.db.prepare('SELECT student_code FROM students').all() as Array<{ student_code: string }>)
+        .map((row) => row.student_code.trim().toUpperCase())
+    )
     let maxNum = 0
     for (const r of rows) {
       const m = /^S(\d+)$/i.exec(r.student_code.trim())
       if (m) maxNum = Math.max(maxNum, Number(m[1]))
     }
-    return `S${String(maxNum + 1).padStart(3, '0')}`
+    let nextNum = maxNum + 1
+    while (taken.has(`S${String(nextNum).padStart(3, '0')}`)) nextNum += 1
+    return `S${String(nextNum).padStart(3, '0')}`
   }
 
   public createStudent(input: CreateStudentInput): StudentDetailBundle {
@@ -331,7 +447,18 @@ export class TutorDatabase {
   }
 
   public deleteStudent(studentId: number): void {
-    this.db.prepare('DELETE FROM students WHERE id = ?').run(studentId)
+    const now = nowIsoOrLocal()
+    this.db.exec('BEGIN')
+    try {
+      for (const table of ['lessons', 'assessments', 'materials', 'weakness_reports', 'ledger_entries', 'student_quick_notes']) {
+        this.db.prepare(`UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE student_id = ? AND deleted_at IS NULL`).run(now, now, studentId)
+      }
+      this.db.prepare('UPDATE students SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, studentId)
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   public getStudentDetail(studentId: number): StudentDetailBundle {
@@ -339,19 +466,19 @@ export class TutorDatabase {
     if (!student) throw new Error(`未找到学生 ID: ${studentId}`)
 
     const lessons = this.db
-      .prepare('SELECT * FROM lessons WHERE student_id = ? ORDER BY lesson_datetime DESC, id DESC')
+      .prepare('SELECT * FROM lessons WHERE student_id = ? AND deleted_at IS NULL ORDER BY lesson_datetime DESC, id DESC')
       .all(studentId) as unknown as Lesson[]
 
     const assessments = this.db
-      .prepare('SELECT * FROM assessments WHERE student_id = ? ORDER BY exam_date ASC, id ASC')
+      .prepare('SELECT * FROM assessments WHERE student_id = ? AND deleted_at IS NULL ORDER BY exam_date ASC, id ASC')
       .all(studentId) as unknown as Assessment[]
 
     const materials = this.db
-      .prepare('SELECT * FROM materials WHERE student_id = ? ORDER BY id DESC')
+      .prepare('SELECT * FROM materials WHERE student_id = ? AND deleted_at IS NULL ORDER BY id DESC')
       .all(studentId) as unknown as Material[]
 
     const rawReports = this.db
-      .prepare('SELECT * FROM weakness_reports WHERE student_id = ? ORDER BY id DESC')
+      .prepare('SELECT * FROM weakness_reports WHERE student_id = ? AND deleted_at IS NULL ORDER BY id DESC')
       .all(studentId) as Array<{
       id: number
       student_id: number
@@ -373,7 +500,7 @@ export class TutorDatabase {
     }))
 
     const ledgerEntries = this.db
-      .prepare('SELECT * FROM ledger_entries WHERE student_id = ? ORDER BY entry_date DESC, id DESC')
+      .prepare('SELECT * FROM ledger_entries WHERE student_id = ? AND deleted_at IS NULL ORDER BY entry_date DESC, id DESC')
       .all(studentId) as unknown as LedgerEntry[]
 
     const ledgerSummary = this.computeLedgerSummary(ledgerEntries)
@@ -407,7 +534,8 @@ export class TutorDatabase {
       .prepare(
         `SELECT l.*, s.name AS student_name, s.student_code, s.grade AS student_grade, s.subject AS student_subject
          FROM lessons l
-         JOIN students s ON s.id = l.student_id
+         JOIN students s ON s.id = l.student_id AND s.deleted_at IS NULL
+         WHERE l.deleted_at IS NULL
          ORDER BY l.lesson_datetime DESC, l.id DESC`
       )
       .all() as unknown as LessonWithStudent[]
@@ -480,7 +608,8 @@ export class TutorDatabase {
   }
 
   public deleteLesson(lessonId: number): void {
-    this.db.prepare('DELETE FROM lessons WHERE id = ?').run(lessonId)
+    const now = nowIsoOrLocal()
+    this.db.prepare('UPDATE lessons SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, lessonId)
   }
 
   public createAssessment(input: CreateAssessmentInput): Assessment {
@@ -504,7 +633,8 @@ export class TutorDatabase {
   }
 
   public deleteAssessment(assessmentId: number): void {
-    this.db.prepare('DELETE FROM assessments WHERE id = ?').run(assessmentId)
+    const now = nowIsoOrLocal()
+    this.db.prepare('UPDATE assessments SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, assessmentId)
   }
 
   public listAllMaterials(categoryFilter?: MaterialCategory): MaterialWithStudent[] {
@@ -514,7 +644,7 @@ export class TutorDatabase {
           `SELECT m.*, s.name AS student_name, s.student_code, s.grade AS student_grade, s.subject AS student_subject
            FROM materials m
            JOIN students s ON s.id = m.student_id
-           WHERE m.category = ?
+           WHERE m.category = ? AND m.deleted_at IS NULL AND s.deleted_at IS NULL
            ORDER BY m.id DESC`
         )
         .all(categoryFilter) as unknown as MaterialWithStudent[]
@@ -523,14 +653,15 @@ export class TutorDatabase {
       .prepare(
         `SELECT m.*, s.name AS student_name, s.student_code, s.grade AS student_grade, s.subject AS student_subject
          FROM materials m
-         JOIN students s ON s.id = m.student_id
+         JOIN students s ON s.id = m.student_id AND s.deleted_at IS NULL
+         WHERE m.deleted_at IS NULL
          ORDER BY m.id DESC`
       )
       .all() as unknown as MaterialWithStudent[]
   }
 
   public getMaterial(materialId: number): Material | null {
-    const row = this.db.prepare('SELECT * FROM materials WHERE id = ?').get(materialId) as unknown as
+    const row = this.db.prepare('SELECT * FROM materials WHERE id = ? AND deleted_at IS NULL').get(materialId) as unknown as
       | Material
       | undefined
     return row ?? null
@@ -581,7 +712,8 @@ export class TutorDatabase {
   public deleteMaterial(materialId: number): Material | null {
     const existing = this.getMaterial(materialId)
     if (existing) {
-      this.db.prepare('DELETE FROM materials WHERE id = ?').run(materialId)
+      const now = nowIsoOrLocal()
+      this.db.prepare('UPDATE materials SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, materialId)
     }
     return existing
   }
@@ -616,7 +748,10 @@ export class TutorDatabase {
       model_used: row.model_used,
       tags: parseJsonArray(row.tags_json),
       content: row.content,
-      created_at: row.created_at
+      created_at: row.created_at,
+      sync_uuid: (row as typeof row & { sync_uuid?: string }).sync_uuid,
+      updated_at: (row as typeof row & { updated_at?: string }).updated_at,
+      deleted_at: (row as typeof row & { deleted_at?: string | null }).deleted_at
     }
   }
 
@@ -625,7 +760,8 @@ export class TutorDatabase {
       .prepare(
         `SELECT le.*, s.name AS student_name, s.student_code
          FROM ledger_entries le
-         JOIN students s ON s.id = le.student_id
+         JOIN students s ON s.id = le.student_id AND s.deleted_at IS NULL
+         WHERE le.deleted_at IS NULL
          ORDER BY le.entry_date DESC, le.id DESC`
       )
       .all() as unknown as LedgerEntryWithStudent[]
@@ -652,11 +788,12 @@ export class TutorDatabase {
   }
 
   public deleteLedgerEntry(entryId: number): void {
-    this.db.prepare('DELETE FROM ledger_entries WHERE id = ?').run(entryId)
+    const now = nowIsoOrLocal()
+    this.db.prepare('UPDATE ledger_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, entryId)
   }
 
   public getResume(): TutorResumeDto {
-    const row = this.db.prepare('SELECT * FROM tutor_resume WHERE id = 1').get() as
+    const row = this.db.prepare('SELECT * FROM tutor_resume WHERE id = 1 AND deleted_at IS NULL').get() as
       | {
           id: number
           display_name: string | null
@@ -691,7 +828,9 @@ export class TutorDatabase {
       education: row.education || '',
       subjects: parseJsonArray(row.subjects_json),
       highlights: parseJsonArray(row.highlights_json),
-      updated_at: row.updated_at
+      updated_at: row.updated_at,
+      sync_uuid: (row as typeof row & { sync_uuid?: string }).sync_uuid,
+      deleted_at: (row as typeof row & { deleted_at?: string | null }).deleted_at
     }
   }
 
@@ -828,7 +967,7 @@ export class TutorDatabase {
   public listQuickNotes(studentId: number): QuickNote[] {
     return this.db
       .prepare(
-        'SELECT * FROM student_quick_notes WHERE student_id = ? ORDER BY created_at DESC, rowid DESC'
+        'SELECT * FROM student_quick_notes WHERE student_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC'
       )
       .all(studentId) as unknown as QuickNote[]
   }
@@ -846,12 +985,74 @@ export class TutorDatabase {
   }
 
   public deleteQuickNote(noteId: string): void {
-    this.db.prepare('DELETE FROM student_quick_notes WHERE id = ?').run(noteId)
+    const now = nowIsoOrLocal()
+    this.db.prepare('UPDATE student_quick_notes SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, now, noteId)
+  }
+
+  public exportSyncSnapshot(includeDeleted = false): SyncSnapshot {
+    const rows = (table: typeof SYNC_TABLES[number]): Array<Record<string, unknown>> =>
+      this.db.prepare(`SELECT * FROM ${table}${includeDeleted ? '' : ' WHERE deleted_at IS NULL'}`).all() as Array<Record<string, unknown>>
+    const studentUuids = new Map((this.db.prepare('SELECT id, sync_uuid FROM students').all() as Array<{ id: number; sync_uuid: string }>).map(row => [row.id, row.sync_uuid]))
+    const lessonUuids = new Map((this.db.prepare('SELECT id, sync_uuid FROM lessons').all() as Array<{ id: number; sync_uuid: string }>).map(row => [row.id, row.sync_uuid]))
+    const linkParents = (table: typeof SYNC_TABLES[number]) => rows(table).map(row => ({
+      ...row,
+      ...('student_id' in row ? { student_sync_uuid: studentUuids.get(Number(row.student_id)) ?? null } : {}),
+      ...('lesson_id' in row ? { lesson_sync_uuid: row.lesson_id == null ? null : lessonUuids.get(Number(row.lesson_id)) ?? null } : {})
+    }))
+    return {
+      version: 1,
+      exportedAt: nowIsoOrLocal(),
+      deviceId: this.getSettingRaw('device_id') ?? this.setDeviceId(),
+      students: rows('students') as unknown as Student[],
+      lessons: linkParents('lessons') as unknown as SyncSnapshot['lessons'],
+      assessments: linkParents('assessments') as unknown as SyncSnapshot['assessments'],
+      materials: linkParents('materials') as unknown as SyncSnapshot['materials'],
+      weakness_reports: linkParents('weakness_reports') as unknown as SyncSnapshot['weakness_reports'],
+      ledger_entries: linkParents('ledger_entries') as unknown as SyncSnapshot['ledger_entries'],
+      tutor_resume: (rows('tutor_resume')[0] as unknown as TutorResumeDto | undefined) ?? null,
+      student_quick_notes: linkParents('student_quick_notes') as unknown as SyncSnapshot['student_quick_notes'],
+      prep_notes: this.listPrepNotes()
+    }
+  }
+
+  private setDeviceId(): string {
+    const id = randomUUID()
+    this.setSettingRaw('device_id', id)
+    return id
+  }
+
+  public mergeSyncSnapshot(snapshot: SyncSnapshot): { inserted: number; updated: number; conflicts: number } {
+    const plan = planSnapshotMerge(this.exportSyncSnapshot(true), snapshot)
+    this.db.exec('BEGIN')
+    try {
+      for (const change of plan.changes) {
+        if (change.table === 'prep_notes') {
+          this.savePrepNote(change.row as PrepNoteItem)
+          continue
+        }
+        const table = change.table
+        const source = change.row as unknown as Record<string, unknown>
+        const allowed = new Set((this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map(column => column.name))
+        const values = Object.fromEntries(Object.entries(source).filter(([key]) => allowed.has(key)))
+        const keys = Object.keys(values)
+        if (change.exists) {
+          const columns = keys.filter(key => key !== 'id')
+          this.db.prepare(`UPDATE ${table} SET ${columns.map(key => `${key} = ?`).join(', ')} WHERE id = ?`).run(...columns.map(key => values[key] as SQLInputValue), values.id as SQLInputValue)
+        } else {
+          this.db.prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map(key => values[key] as SQLInputValue))
+        }
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return { inserted: plan.inserted, updated: plan.updated, conflicts: plan.conflicts }
   }
 
   private seedIfFirstLaunch(): void {
     if (this.getSettingRaw('seeded_v1') === '1') return
-    const countRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM students').get() as { cnt: number }
+    const countRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM students WHERE deleted_at IS NULL').get() as { cnt: number }
     if (countRow.cnt > 0) {
       this.setSettingRaw('seeded_v1', '1')
       return

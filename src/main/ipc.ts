@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
@@ -13,6 +13,8 @@ import type {
   MaterialCategory,
   SaveApiProfileInput,
   SaveResumeInput,
+  SaveSyncCredentialsInput,
+  SyncSnapshot,
   SaveWeaknessReportInput,
   UiSettings,
   UpdateStudentInput,
@@ -75,6 +77,28 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
 
   ipcMain.handle('tb:updateSettings', (_e, patch: Partial<UiSettings>) => {
     return ctx.getDb().updateSettings(patch)
+  })
+  ipcMain.handle('tb:saveSyncConfig', (_e, input: SaveSyncCredentialsInput) => ctx.getDb().saveSyncConfig(input))
+  ipcMain.handle('tb:getSyncCredentialsStatus', () => ctx.getDb().getSyncCredentialsStatus())
+  ipcMain.handle('tb:exportLocalBackup', async () => {
+    const result = await dialog.showSaveDialog({ defaultPath: 'tutoring-buddy-backup.json', filters: [{ name: 'Tutoring Buddy Backup', extensions: ['json'] }] })
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true }
+    const snapshot = ctx.getDb().exportSyncSnapshot(true)
+    writeFileSync(result.filePath, JSON.stringify(snapshot, null, 2), 'utf8')
+    const recordCount = snapshot.students.length + snapshot.lessons.length + snapshot.assessments.length + snapshot.materials.length + snapshot.weakness_reports.length + snapshot.ledger_entries.length + snapshot.student_quick_notes.length + snapshot.prep_notes.length + (snapshot.tutor_resume ? 1 : 0)
+    return { ok: true, filePath: result.filePath, recordCount }
+  })
+  ipcMain.handle('tb:importLocalBackup', async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Tutoring Buddy Backup', extensions: ['json'] }] })
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true }
+    try {
+      const snapshot = JSON.parse(readFileSync(result.filePaths[0], 'utf8')) as SyncSnapshot
+      if (!snapshot || snapshot.version !== 1 || !Array.isArray(snapshot.students)) throw new Error('Invalid backup file')
+      const counts = ctx.getDb().mergeSyncSnapshot(snapshot)
+      return { ok: true, importedCount: counts.inserted, mergedCount: counts.updated }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
 
   ipcMain.handle('tb:getDataRootInfo', () => {

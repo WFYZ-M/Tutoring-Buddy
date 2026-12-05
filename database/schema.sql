@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS students (
     hourly_rate     REAL DEFAULT 0,
     status          TEXT NOT NULL DEFAULT 'active',
     created_at      TEXT DEFAULT (datetime('now', 'localtime')),
-    updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    updated_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 2. 授课日历与课时记录表
@@ -35,7 +37,10 @@ CREATE TABLE IF NOT EXISTS lessons (
     homework_status TEXT DEFAULT 'completed',
     status          TEXT NOT NULL DEFAULT 'scheduled', -- scheduled / completed / canceled
     summary         TEXT,
-    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 3. 测验与成绩折线图数据表
@@ -48,7 +53,10 @@ CREATE TABLE IF NOT EXISTS assessments (
     score           REAL NOT NULL,
     full_score      REAL NOT NULL DEFAULT 150.0,
     weak_points     TEXT,
-    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 4. 资料、错题与薄弱分析附件索引表（仅存相对路径）
@@ -61,7 +69,10 @@ CREATE TABLE IF NOT EXISTS materials (
     relative_path   TEXT NOT NULL,
     note            TEXT,
     mastery_status  TEXT DEFAULT 'unmastered',
-    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 5. 学生薄弱分析报告表（支持手写或 AI 生成版本留痕）
@@ -72,7 +83,10 @@ CREATE TABLE IF NOT EXISTS weakness_reports (
     model_used      TEXT,
     tags_json       TEXT, -- JSON array of weak knowledge points
     content         TEXT NOT NULL,
-    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 6. 学生收支记账表（参考蜜蜂记账）
@@ -86,7 +100,10 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
     amount          REAL NOT NULL,
     note            TEXT,
     attachment_path TEXT,
-    created_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 7. 老师个人简历表
@@ -97,7 +114,9 @@ CREATE TABLE IF NOT EXISTS tutor_resume (
     education       TEXT,
     subjects_json   TEXT,
     highlights_json TEXT,
-    updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    updated_at      TEXT DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 -- 8. 多大模型 API 预设配置表（OpenAI 兼容协议）
@@ -117,8 +136,20 @@ CREATE TABLE IF NOT EXISTS student_quick_notes (
     student_id      INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     tag             TEXT NOT NULL DEFAULT '随想',
     content         TEXT NOT NULL,
-    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    sync_uuid       TEXT,
+    updated_at      TEXT,
+    deleted_at      TEXT DEFAULT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_quick_notes_student_time
     ON student_quick_notes (student_id, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_sync_uuid ON students(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lessons_sync_uuid ON lessons(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_assessments_sync_uuid ON assessments(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_materials_sync_uuid ON materials(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_weakness_reports_sync_uuid ON weakness_reports(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_entries_sync_uuid ON ledger_entries(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tutor_resume_sync_uuid ON tutor_resume(sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_student_quick_notes_sync_uuid ON student_quick_notes(sync_uuid);

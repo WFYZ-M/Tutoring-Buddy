@@ -17,6 +17,9 @@ import type {
   TutorResumeDto,
   UiSettings
 } from '@shared/types'
+import { ensurePlatformApi } from '@shared/platform'
+
+ensurePlatformApi()
 
 export interface OpenPanelsState {
   basic: boolean
@@ -119,7 +122,14 @@ const FALLBACK_SETTINGS: UiSettings = {
   buddyEventReaction: true,
   buddyNapEnabled: true,
   buddyAnchor: { edge: 'right', ratio: 0.85 },
-  buddySnoozeUntil: null
+  buddySnoozeUntil: null,
+  syncMode: 'none',
+  webdavConfig: { url: '', username: '', encryptedPassword: '', remotePath: '/TutorDeskSync' },
+  supabaseConfig: { url: '', anonKey: '', bucketName: 'tutor-files' },
+  lastSyncAt: null,
+  lastSyncStatus: null,
+  autoCheckUpdates: true,
+  ignoredReleaseTag: null
 }
 
 export function TutorProvider({ children }: { children: React.ReactNode }): React.ReactElement {
