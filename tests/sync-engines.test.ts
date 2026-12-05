@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -337,5 +337,283 @@ test(
       assert.ok(!call.body.includes('supabase-secret-key'))
     }
     assert.match(db.getSettings().lastSyncStatus ?? '', /同步成功/)
+  })
+)
+
+// ---------------------------------------------------------------------------
+// Step 3 integration coverage: soft delete, LWW conflicts, offline, mode switching
+// ---------------------------------------------------------------------------
+
+function openDevice(tempBase: string, name: string): { db: TutorDatabase; dataRoot: string } {
+  const info = ensureTutorDeskDirs(join(tempBase, name))
+  return { db: new TutorDatabase(info.dbPath, info.dataRootPath), dataRoot: info.dataRootPath }
+}
+
+function cleanupTemp(tempBase: string): void {
+  try {
+    rmSync(tempBase, { recursive: true, force: true })
+  } catch {
+    // Windows may briefly hold SQLite handles; temp cleanup is best-effort.
+  }
+}
+
+const WEBDAV_CONFIG = {
+  syncMode: 'webdav' as const,
+  webdav: { url: 'https://dav.example.com/dav/', username: 'tutor@example.com', password: 'webdav-secret-password', remotePath: '/TutorDeskSync' }
+}
+
+/** A tiny in-memory WebDAV server so two devices can share the same remote state. */
+function makeMemoryDav(): { fetchImpl: SyncFetch; store: Map<string, Buffer> } {
+  const store = new Map<string, Buffer>()
+  const fetchImpl: SyncFetch = async (input, init) => {
+    const url = String(input).replace(/\/+$/, '')
+    const method = (init?.method ?? 'GET').toUpperCase()
+    if (method === 'MKCOL') return new Response(null, { status: store.has(url) ? 405 : 201 })
+    if (method === 'PUT') {
+      const body = init?.body
+      store.set(url, typeof body === 'string' ? Buffer.from(body, 'utf8') : Buffer.from(body as Uint8Array))
+      return new Response(null, { status: 201 })
+    }
+    if (method === 'GET') {
+      const value = store.get(url)
+      return value ? new Response(new Uint8Array(value), { status: 200 }) : new Response(null, { status: 404 })
+    }
+    if (method === 'HEAD' || method === 'PROPFIND') return new Response(null, { status: store.has(url) ? 200 : 404 })
+    return new Response(null, { status: 404 })
+  }
+  return { fetchImpl, store }
+}
+
+const tick = (ms = 15): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+test('soft-deleted rows propagate through WebDAV and stay invisible on both devices', async () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-sync-softdelete-'))
+  const deviceA = openDevice(tempBase, 'DeviceA')
+  const deviceB = openDevice(tempBase, 'DeviceB')
+  try {
+    deviceA.db.saveSyncConfig(WEBDAV_CONFIG)
+    deviceB.db.saveSyncConfig(WEBDAV_CONFIG)
+    const { fetchImpl, store } = makeMemoryDav()
+
+    const created = deviceA.db.createStudent({ name: '跨端删除测试', grade: '高一', electives: '' }).student
+    const uuid = created.sync_uuid
+    assert.ok(uuid)
+
+    const firstA = await syncWithWebDav(deviceA.db, deviceA.dataRoot, { fetchImpl })
+    assert.equal(firstA.ok, true, firstA.message)
+    const firstB = await syncWithWebDav(deviceB.db, deviceB.dataRoot, { fetchImpl })
+    assert.equal(firstB.ok, true, firstB.message)
+    assert.ok(deviceB.db.listStudents().some((student) => student.sync_uuid === uuid), 'device B must receive the new student')
+
+    await tick()
+    deviceA.db.deleteStudent(created.id)
+    assert.ok(!deviceA.db.listStudents().some((student) => student.sync_uuid === uuid))
+    const secondA = await syncWithWebDav(deviceA.db, deviceA.dataRoot, { fetchImpl })
+    assert.equal(secondA.ok, true, secondA.message)
+
+    // The remote snapshot keeps a tombstone instead of silently dropping the row.
+    const remoteKey = [...store.keys()].find((key) => key.endsWith('/TutorDeskSync/snapshot.json'))
+    assert.ok(remoteKey)
+    const remote = JSON.parse(store.get(remoteKey!)!.toString('utf8')) as SyncSnapshot
+    const tombstone = remote.students.find((student) => student.sync_uuid === uuid)
+    assert.ok(tombstone?.deleted_at, 'remote snapshot must carry deleted_at')
+
+    const secondB = await syncWithWebDav(deviceB.db, deviceB.dataRoot, { fetchImpl })
+    assert.equal(secondB.ok, true, secondB.message)
+    assert.ok(!deviceB.db.listStudents().some((student) => student.sync_uuid === uuid), 'device B must hide the deleted student')
+    assert.ok(!deviceA.db.listStudents().some((student) => student.sync_uuid === uuid))
+    assert.ok(!deviceB.db.exportSyncSnapshot().students.some((student) => student.sync_uuid === uuid))
+    assert.ok(deviceB.db.exportSyncSnapshot(true).students.some((student) => student.sync_uuid === uuid && student.deleted_at))
+  } finally {
+    deviceA.db.close()
+    deviceB.db.close()
+    cleanupTemp(tempBase)
+  }
+})
+
+test(
+  'WebDAV LWW: newer remote edits win, same-timestamp divergent edits keep local and leave a conflict backup',
+  withDatabase(async (db, dataRoot) => {
+    db.saveSyncConfig(WEBDAV_CONFIG)
+    const [first, second] = db.listStudents()
+    assert.ok(first && second, 'demo seed provides at least two students')
+    const remoteNewer = { ...first, name: '远端更新后的名字', updated_at: '2999-01-01T00:00:00.000Z' }
+    const remoteTie = { ...second, name: '同一时间戳的远端改名' }
+    const remoteSnapshot = minimalRemoteSnapshot({ students: [remoteNewer as never, remoteTie as never] })
+
+    const { fetchImpl, calls } = makeRecorder((url, method) => {
+      if (method === 'MKCOL') return new Response(null, { status: 201 })
+      if (method === 'GET' && url.endsWith('/TutorDeskSync/snapshot.json')) return new Response(JSON.stringify(remoteSnapshot), { status: 200 })
+      if (method === 'PUT') return new Response(null, { status: 201 })
+      if (method === 'HEAD') return new Response(null, { status: 200 })
+      return new Response(null, { status: 404 })
+    })
+
+    const result = await syncWithWebDav(db, dataRoot, { fetchImpl })
+    assert.equal(result.ok, true, result.message)
+    assert.ok(result.updated >= 1)
+    assert.ok(result.conflicts >= 1)
+
+    const students = db.listStudents()
+    assert.equal(students.find((student) => student.sync_uuid === first.sync_uuid)?.name, '远端更新后的名字')
+    assert.equal(students.find((student) => student.sync_uuid === second.sync_uuid)?.name, second.name)
+
+    // Remote conflict copy + local conflict copy both preserve the pre-merge local state.
+    const conflictUpload = calls.find((call) => call.method === 'PUT' && call.url.includes('/conflicts/'))
+    assert.ok(conflictUpload)
+    const remoteBackup = JSON.parse(conflictUpload!.body) as SyncSnapshot
+    assert.equal(remoteBackup.students.find((student) => student.sync_uuid === first.sync_uuid)?.name, first.name)
+    assert.ok(!conflictUpload!.body.includes('sk-live-should-never-upload'))
+
+    const localDir = join(dataRoot, 'data', 'sync-conflicts')
+    const localFiles = existsSync(localDir) ? readdirSync(localDir).filter((name) => name.endsWith('.json')) : []
+    assert.equal(localFiles.length, 1)
+    const localBackup = JSON.parse(readFileSync(join(localDir, localFiles[0]), 'utf8')) as SyncSnapshot
+    assert.equal(localBackup.students.find((student) => student.sync_uuid === second.sync_uuid)?.name, second.name)
+  })
+)
+
+test(
+  'Supabase applies remote tombstones, uploads local tombstones and keeps a conflict backup',
+  withDatabase(async (db, dataRoot) => {
+    db.saveSyncConfig({ syncMode: 'supabase', supabase: { url: 'https://demo.supabase.co', anonKey: 'supabase-secret-key', bucketName: 'tutor-files' } })
+    const [first, second, third] = db.listStudents()
+    assert.ok(first && second && third, 'demo seed provides at least three students')
+
+    db.deleteStudent(second.id)
+    const remoteDeleted = { ...first, user_id: 'user-1', deleted_at: '2999-01-01T00:00:00.000Z', updated_at: '2999-01-01T00:00:00.000Z' }
+    const remoteOlder = { ...third, user_id: 'user-1', name: '远端过期名字', updated_at: '2000-01-01T00:00:00.000Z' }
+    const remoteRows: Record<string, unknown[]> = { students: [remoteDeleted, remoteOlder] }
+
+    const { fetchImpl, calls } = makeRecorder((url, method) => {
+      if (url.includes('/rest/v1/')) {
+        if (method === 'GET') {
+          const table = /\/rest\/v1\/([^?]+)/.exec(url)?.[1] ?? ''
+          return new Response(JSON.stringify(remoteRows[table] ?? []), { status: 200 })
+        }
+        return new Response(null, { status: 201 })
+      }
+      if (url.includes('/storage/v1/object/list/')) return new Response('[]', { status: 200 })
+      if (method === 'HEAD') return new Response(null, { status: 200 })
+      return new Response(null, { status: 201 })
+    })
+
+    const result = await syncWithSupabase(db, dataRoot, { fetchImpl })
+    assert.equal(result.ok, true, result.message)
+    assert.ok(result.conflicts >= 1)
+    assert.ok(result.conflictBackupPath && existsSync(result.conflictBackupPath))
+    const backup = JSON.parse(readFileSync(result.conflictBackupPath!, 'utf8')) as SyncSnapshot
+    assert.equal(backup.students.find((student) => student.sync_uuid === third.sync_uuid)?.name, third.name)
+
+    const visible = db.listStudents()
+    assert.ok(!visible.some((student) => student.sync_uuid === first.sync_uuid), 'remote tombstone hides the local row')
+    assert.ok(!visible.some((student) => student.sync_uuid === second.sync_uuid), 'local deletion stays hidden')
+    assert.equal(visible.find((student) => student.sync_uuid === third.sync_uuid)?.name, third.name, 'older remote edit loses')
+
+    const upsert = calls.find((call) => call.method === 'POST' && call.url.includes('/rest/v1/students?on_conflict=sync_uuid'))
+    assert.ok(upsert)
+    const payload = JSON.parse(upsert!.body) as Array<{ sync_uuid: string; deleted_at: string | null }>
+    assert.ok(payload.find((row) => row.sync_uuid === second.sync_uuid)?.deleted_at, 'local tombstone is uploaded')
+    assert.ok(payload.find((row) => row.sync_uuid === first.sync_uuid)?.deleted_at, 'remote tombstone is preserved')
+  })
+)
+
+async function captureConsoleErrors(run: () => Promise<void>): Promise<unknown[][]> {
+  const original = console.error
+  const logged: unknown[][] = []
+  console.error = (...args: unknown[]) => {
+    logged.push(args)
+  }
+  try {
+    await run()
+  } finally {
+    console.error = original
+  }
+  return logged
+}
+
+const offlineFetch: SyncFetch = async () => {
+  throw new TypeError('fetch failed')
+}
+
+/** Never resolves on its own: only the engine's AbortController can end the request. */
+const hangingFetch: SyncFetch = (_input, init) =>
+  new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')))
+  })
+
+test(
+  'offline WebDAV degrades to { ok: false } without throwing or logging',
+  withDatabase(async (db, dataRoot) => {
+    db.saveSyncConfig(WEBDAV_CONFIG)
+    const before = db.listStudents().length
+    const logged = await captureConsoleErrors(async () => {
+      const offline = await syncWithWebDav(db, dataRoot, { fetchImpl: offlineFetch })
+      assert.equal(offline.ok, false)
+      assert.equal(offline.mode, 'webdav')
+      assert.match(offline.message, /同步失败/)
+
+      const timedOut = await syncWithWebDav(db, dataRoot, { fetchImpl: hangingFetch, timeoutMs: 20 })
+      assert.equal(timedOut.ok, false)
+      assert.match(timedOut.message, /超时/)
+
+      const probe = await testWebDavConnection('https://dav.example.com/dav/', 'tutor@example.com', 'secret', '/TutorDeskSync', offlineFetch)
+      assert.equal(probe.ok, false)
+    })
+    assert.equal(logged.length, 0)
+    assert.equal(db.listStudents().length, before, 'local data is untouched by a failed sync')
+    assert.match(db.getSettings().lastSyncStatus ?? '', /同步失败/)
+  })
+)
+
+test(
+  'offline Supabase degrades to { ok: false } without throwing or logging',
+  withDatabase(async (db, dataRoot) => {
+    db.saveSyncConfig({ syncMode: 'supabase', supabase: { url: 'https://demo.supabase.co', anonKey: 'anon', bucketName: 'tutor-files' } })
+    const before = db.listStudents().length
+    const logged = await captureConsoleErrors(async () => {
+      const offline = await syncWithSupabase(db, dataRoot, { fetchImpl: offlineFetch })
+      assert.equal(offline.ok, false)
+      assert.equal(offline.mode, 'supabase')
+      assert.match(offline.message, /同步失败/)
+
+      const timedOut = await syncWithSupabase(db, dataRoot, { fetchImpl: hangingFetch, timeoutMs: 20 })
+      assert.equal(timedOut.ok, false)
+      assert.match(timedOut.message, /超时/)
+
+      const probe = await testSupabaseConnection('https://demo.supabase.co', 'anon', 'tutor-files', offlineFetch)
+      assert.equal(probe.ok, false)
+    })
+    assert.equal(logged.length, 0)
+    assert.equal(db.listStudents().length, before)
+  })
+)
+
+test(
+  'sync mode switches none / webdav / supabase exclusively and keeps both credential sets',
+  withDatabase(async (db) => {
+    assert.equal(db.getSettings().syncMode, 'none')
+    db.saveSyncConfig(WEBDAV_CONFIG)
+    assert.equal(db.getSettings().syncMode, 'webdav')
+
+    db.saveSyncConfig({ syncMode: 'supabase', supabase: { url: 'https://demo.supabase.co', anonKey: 'supabase-secret-key', bucketName: 'tutor-files' } })
+    let settings = db.getSettings()
+    assert.equal(settings.syncMode, 'supabase')
+    assert.equal(settings.webdavConfig.url, WEBDAV_CONFIG.webdav.url, 'switching mode never drops the other config')
+    assert.deepEqual(db.getSyncCredentialsStatus(), { hasWebdavPassword: true, hasSupabaseKey: true })
+
+    db.updateSettings({ syncMode: 'none' })
+    assert.equal(db.getSettings().syncMode, 'none')
+
+    // Re-enable WebDAV without re-typing the password: the stored secret is reused.
+    db.saveSyncConfig({ syncMode: 'webdav', webdav: { ...WEBDAV_CONFIG.webdav, password: '' } })
+    settings = db.getSettings()
+    assert.equal(settings.syncMode, 'webdav')
+    assert.equal(db.getDecryptedSyncSecrets().webdavPassword, 'webdav-secret-password')
+    assert.equal(db.getDecryptedSyncSecrets().supabaseKey, 'supabase-secret-key')
+
+    db.saveSyncConfig({ syncMode: 'none' })
+    assert.equal(db.getSettings().syncMode, 'none')
+    assert.deepEqual(db.getSyncCredentialsStatus(), { hasWebdavPassword: true, hasSupabaseKey: true })
   })
 )

@@ -244,3 +244,36 @@ test('scheduleStartupUpdateCheck honours the switch, smoke mode and audit mode',
   assert.equal(calls.length, 1)
   assert.equal(seen, 'update-available')
 })
+
+test('a hanging or synchronously throwing fetch still resolves to an error for manual and background checks', async () => {
+  const originalError = console.error
+  const logged: unknown[][] = []
+  console.error = (...args: unknown[]) => {
+    logged.push(args)
+  }
+  try {
+    // Never settles unless the checker's own AbortSignal fires.
+    const hanging = mockFetch(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')))
+        })
+    )
+    const timedOut = await checkForGitHubRelease({ owner: 'acme', repo: 'hang', currentVersion: CURRENT, manual: true, timeoutMs: 25, fetchImpl: hanging })
+    assert.equal(timedOut.status, 'error')
+    assert.match(timedOut.error!, /超时|timed out/i)
+
+    const throwsSync = (() => {
+      throw new TypeError('getaddrinfo ENOTFOUND api.github.com')
+    }) as unknown as typeof fetch
+    for (const manual of [true, false]) {
+      const result = await checkForGitHubRelease({ owner: 'acme', repo: 'offline', currentVersion: CURRENT, manual, locale: 'en', fetchImpl: throwsSync })
+      assert.equal(result.status, 'error')
+      assert.equal(result.currentVersion, CURRENT)
+      assert.ok(result.error && result.error.length > 0)
+    }
+  } finally {
+    console.error = originalError
+  }
+  assert.equal(logged.length, 0)
+})
