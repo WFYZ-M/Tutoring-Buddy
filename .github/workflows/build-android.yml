@@ -4,14 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'src/renderer/**'
-      - 'src/shared/**'
-      - 'capacitor.config.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/build-android.yml'
-  push:
     tags:
       - 'v*'
   workflow_dispatch:
