@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { TutorBuddyApi } from '@shared/types'
 
 const tutorApi: TutorBuddyApi = {
+  getAppVersion: () => ipcRenderer.invoke('tb:getAppVersion'),
   getBootstrap: () => ipcRenderer.invoke('tb:getBootstrap'),
   updateSettings: (patch) => ipcRenderer.invoke('tb:updateSettings', patch),
   getDataRootInfo: () => ipcRenderer.invoke('tb:getDataRootInfo'),

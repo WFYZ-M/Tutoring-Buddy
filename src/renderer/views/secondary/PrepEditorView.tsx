@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PrepNoteItem } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
+import {
+  AlertIcon,
+  CheckIcon,
+  DownloadIcon,
+  FolderIcon,
+  PlusIcon,
+  TrashIcon,
+  UploadIcon
+} from '../../components/common/Icons'
 
 function toBase64Utf8(text: string): string {
   const bytes = new TextEncoder().encode(text)
@@ -104,7 +113,7 @@ function MarkdownPreview({ source }: { source: string }): React.ReactElement {
 }
 
 export function PrepEditorView(): React.ReactElement {
-  const { t, students, refreshActiveStudent, showToast } = useTutor()
+  const { t, students, refreshActiveStudent, showToast, emitBuddyEvent } = useTutor()
   const [notes, setNotes] = useState<PrepNoteItem[]>([])
   const [loading, setLoading] = useState(true)
   const [currentId, setCurrentId] = useState<string | undefined>(undefined)
@@ -113,6 +122,7 @@ export function PrepEditorView(): React.ReactElement {
   const [content, setContent] = useState('')
   const [dirty, setDirty] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [error, setError] = useState<{ message: string; retry: () => Promise<void> } | null>(null)
 
   const open = useCallback((n: PrepNoteItem | null) => {
     setCurrentId(n?.id)
@@ -123,17 +133,20 @@ export function PrepEditorView(): React.ReactElement {
   }, [])
 
   const load = useCallback(async (): Promise<PrepNoteItem[]> => {
+    setError(null)
     try {
       const list = await window.tutorApi.listPrepNotes()
       setNotes(list)
       return list
     } catch (err) {
-      showToast(`加载失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('加载失败', 'Load failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: async () => void (await load()) })
+      showToast(message)
       return []
     } finally {
       setLoading(false)
     }
-  }, [showToast])
+  }, [showToast, t])
 
   useEffect(() => {
     void load().then((list) => {
@@ -141,39 +154,47 @@ export function PrepEditorView(): React.ReactElement {
     })
   }, [load, open])
 
-  const guard = (): boolean => !dirty || window.confirm('当前教案有未保存的修改，确认放弃？')
+  const guard = (): boolean => !dirty || window.confirm(t('当前教案有未保存的修改，确认放弃？', 'Discard unsaved changes?'))
 
   const save = async (): Promise<void> => {
     if (!title.trim()) {
-      showToast('请先填写教案标题')
+      showToast(t('请先填写教案标题', 'Please enter a note title first'))
       return
     }
+    setError(null)
     try {
       const saved = await window.tutorApi.savePrepNote({ id: currentId, title: title.trim(), studentId, content })
       setCurrentId(saved.id)
       setDirty(false)
       await load()
-      showToast('教案已保存')
+      emitBuddyEvent({ type: 'paper_gen' })
+      showToast(t('教案已保存', 'Note saved'))
     } catch (err) {
-      showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('保存失败', 'Save failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: save })
+      showToast(message)
     }
   }
 
   const remove = async (): Promise<void> => {
-    if (!currentId || !window.confirm(`确认删除教案「${title}」？`)) return
+    if (!currentId || !window.confirm(t(`确认删除教案「${title}」？`, `Delete note "${title}"?`))) return
+    setError(null)
     try {
       await window.tutorApi.deletePrepNote(currentId)
       const list = await load()
       open(list[0] ?? null)
-      showToast('教案已删除')
+      showToast(t('教案已删除', 'Note deleted'))
     } catch (err) {
-      showToast(`删除失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('删除失败', 'Delete failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: remove })
+      showToast(message)
     }
   }
 
   const archive = async (): Promise<void> => {
     if (!studentId) return
     const name = title.trim() || '未命名教案'
+    setError(null)
     try {
       await window.tutorApi.archiveUploadedStudentFiles({
         studentId,
@@ -181,9 +202,12 @@ export function PrepEditorView(): React.ReactElement {
         files: [{ name: `${name}.md`, base64: toBase64Utf8(content) }]
       })
       await refreshActiveStudent()
-      showToast('已归档至学生资料夹')
+      emitBuddyEvent({ type: 'paper_gen' })
+      showToast(t('已归档至学生资料夹', 'Archived to student folder'))
     } catch (err) {
-      showToast(`归档失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('归档失败', 'Archive failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: archive })
+      showToast(message)
     }
   }
 
@@ -207,7 +231,7 @@ export function PrepEditorView(): React.ReactElement {
       if (!title.trim()) setTitle(stem)
       setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text))
       setDirty(true)
-      showToast(`已导入本地文稿：${first.name}`)
+      showToast(t(`已导入本地文稿：${first.name}`, `Imported local file: ${first.name}`))
     }
 
     if (binaryFiles.length > 0) {
@@ -229,12 +253,12 @@ export function PrepEditorView(): React.ReactElement {
           files: payloads
         })
         await refreshActiveStudent()
-        const refs = archived.map((m) => `- 📎 附件：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
+        const refs = archived.map((m) => `- ${t('附件', 'Attachment')}：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
         setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
         setDirty(true)
-        showToast(`已上传并归档 ${archived.length} 个本地附件`)
+        showToast(t(`已上传并归档 ${archived.length} 个本地附件`, `Imported & archived ${archived.length} attachment(s)`))
       } else {
-        showToast('非文本附件请先在上方选择关联学生，或点击「上传附件」归档至公共资料库')
+        showToast(t('非文本附件请先在上方选择关联学生，或点击「上传附件」归档至公共资料库', 'Select a linked student first, or use Upload Attachment to archive to the public library'))
       }
     }
   }
@@ -249,22 +273,24 @@ export function PrepEditorView(): React.ReactElement {
         })
         if (archived.length === 0) return
         await refreshActiveStudent()
-        const refs = archived.map((m) => `- 📎 附件：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
+        const refs = archived.map((m) => `- ${t('附件', 'Attachment')}：**${m.title}**（\`${m.relative_path}\`）`).join('\n')
         setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
         setDirty(true)
-        showToast(`已上传 ${archived.length} 份资料至学生目录并写入教案`)
+        showToast(t(`已上传 ${archived.length} 份资料至学生目录并写入教案`, `Uploaded ${archived.length} file(s) to student folder`))
       } else {
         const before = new Set((await window.tutorApi.listPublicFiles()).map((f) => f.relative_path))
         const after = await window.tutorApi.pickAndAddPublicFiles('备课附件')
         const added = after.filter((f) => !before.has(f.relative_path))
         if (added.length === 0) return
-        const refs = added.map((f) => `- 📎 公共附件：**${f.name}**（\`${f.relative_path}\`）`).join('\n')
+        const refs = added.map((f) => `- ${t('公共附件', 'Public attachment')}：**${f.name}**（\`${f.relative_path}\`）`).join('\n')
         setContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${refs}` : refs))
         setDirty(true)
-        showToast(`已上传 ${added.length} 份附件至公共资料库并写入教案`)
+        showToast(t(`已上传 ${added.length} 份附件至公共资料库并写入教案`, `Uploaded ${added.length} file(s) to public library`))
       }
     } catch (err) {
-      showToast(`上传失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('上传失败', 'Upload failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: uploadAttachments })
+      showToast(message)
     }
   }
 
@@ -281,6 +307,26 @@ export function PrepEditorView(): React.ReactElement {
           )}
         </p>
       </div>
+
+      {error ? (
+        <div
+          className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs"
+          style={{ background: 'var(--alert-soft)', color: 'var(--alert)', border: '1px solid var(--alert)' }}
+          role="alert"
+        >
+          <span className="flex items-center gap-1.5 min-w-0">
+            <AlertIcon size={14} className="shrink-0" />
+            <span className="truncate">{error.message}</span>
+          </span>
+          <button
+            type="button"
+            className="btn-ghost py-0.5 px-2 text-xs shrink-0"
+            onClick={() => void error.retry()}
+          >
+            {t('重试', 'Retry')}
+          </button>
+        </div>
+      ) : null}
 
       <div className="card-surface p-4 flex items-center gap-2 flex-wrap">
         <select
@@ -305,24 +351,27 @@ export function PrepEditorView(): React.ReactElement {
         </select>
         <button
           type="button"
-          className="btn-ghost"
+          className="btn-ghost inline-flex items-center gap-1.5"
           onClick={() => {
             if (guard()) open(null)
           }}
         >
-          {t('+ 新建教案', '+ New Note')}
+          <PlusIcon size={14} />
+          {t('新建教案', 'New Note')}
         </button>
         <button
           type="button"
-          className="btn-ghost"
+          className="btn-ghost inline-flex items-center gap-1.5"
           style={{ color: 'var(--alert)' }}
           disabled={!currentId}
           onClick={() => void remove()}
         >
+          <TrashIcon size={14} />
           {t('删除教案', 'Delete')}
         </button>
-        <label className="btn-ghost cursor-pointer">
-          📥 {t('导入本地 MD/TXT', 'Import MD/TXT')}
+        <label className="btn-ghost cursor-pointer inline-flex items-center gap-1.5">
+          <DownloadIcon size={14} />
+          {t('导入本地 MD/TXT', 'Import MD/TXT')}
           <input
             type="file"
             className="hidden"
@@ -335,8 +384,9 @@ export function PrepEditorView(): React.ReactElement {
             }}
           />
         </label>
-        <button type="button" className="btn-ghost" onClick={() => void uploadAttachments()}>
-          📎 {t('本地上传附件', 'Upload Attachment')}
+        <button type="button" className="btn-ghost inline-flex items-center gap-1.5" onClick={() => void uploadAttachments()}>
+          <UploadIcon size={14} />
+          {t('本地上传附件', 'Upload Attachment')}
         </button>
         <select
           className="input-dark !w-auto min-w-[140px] ml-auto"
@@ -373,7 +423,7 @@ export function PrepEditorView(): React.ReactElement {
         <input
           className="input-dark w-full"
           aria-label="教案标题"
-          placeholder="教案标题"
+          placeholder={t('教案标题', 'Note title')}
           value={title}
           onChange={(e) => {
             setTitle(e.target.value)
@@ -396,17 +446,19 @@ export function PrepEditorView(): React.ReactElement {
             {content.trim() ? (
               <MarkdownPreview source={content} />
             ) : (
-              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>预览区：在左侧输入 Markdown</div>
+              <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('预览区：在左侧输入 Markdown', 'Preview: type Markdown on the left')}</div>
             )}
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" className="btn-primary" onClick={() => void save()}>
-            💾 {t('保存教案', 'Save Note')}
+          <button type="button" className="btn-primary inline-flex items-center gap-1.5" onClick={() => void save()}>
+            <CheckIcon size={14} />
+            {t('保存教案', 'Save Note')}
           </button>
           {studentId && (
-            <button type="button" className="btn-ghost" onClick={() => void archive()}>
-              📤 {t('归档至关联学生资料夹', 'Archive to Student Folder')}{bound ? ` (${bound.name})` : ''}
+            <button type="button" className="btn-ghost inline-flex items-center gap-1.5" onClick={() => void archive()}>
+              <FolderIcon size={14} />
+              {t('归档至关联学生资料夹', 'Archive to Student Folder')}{bound ? ` (${bound.name})` : ''}
             </button>
           )}
           {dirty && <span className="pill pill-alert">{t('未保存', 'Unsaved')}</span>}

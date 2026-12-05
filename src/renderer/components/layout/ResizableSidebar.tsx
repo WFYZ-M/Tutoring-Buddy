@@ -1,18 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { NavViewId, Student } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
+import {
+  EditIcon,
+  EditorIcon,
+  LibraryIcon,
+  MistakesIcon,
+  OverviewIcon,
+  PlusIcon,
+  ResumeIcon,
+  ScheduleIcon,
+  SettingsIcon,
+  SidebarToggleIcon,
+  StudentsIcon,
+  TrashIcon,
+  type IconProps
+} from '../common/Icons'
 
 const MIN_W = 170
 const MAX_W = 340
 
-const NAV_ITEMS: Array<{ id: NavViewId; icon: string; zh: string; en: string }> = [
-  { id: 'overview', icon: '⊞', zh: '总控台', en: 'Overview' },
-  { id: 'students', icon: '👤', zh: '学生档案', en: 'Students' },
-  { id: 'schedule', icon: '📅', zh: '排课与课消', en: 'Schedule' },
-  { id: 'mistakes', icon: '📑', zh: '错题与组卷', en: 'Mistakes' },
-  { id: 'library', icon: '📁', zh: '公共资料库', en: 'Library' },
-  { id: 'editor', icon: '✎', zh: '备课编辑器', en: 'Prep Editor' },
-  { id: 'resume', icon: '🪪', zh: '个人简历', en: 'Resume' }
+type NavIcon = (props: IconProps) => React.ReactElement
+
+const NAV_ITEMS: Array<{ id: NavViewId; Icon: NavIcon; zh: string; en: string }> = [
+  { id: 'overview', Icon: OverviewIcon, zh: '总控台', en: 'Overview' },
+  { id: 'students', Icon: StudentsIcon, zh: '学生档案', en: 'Students' },
+  { id: 'schedule', Icon: ScheduleIcon, zh: '排课与课消', en: 'Schedule' },
+  { id: 'mistakes', Icon: MistakesIcon, zh: '错题与组卷', en: 'Mistakes' },
+  { id: 'library', Icon: LibraryIcon, zh: '公共资料库', en: 'Library' },
+  { id: 'editor', Icon: EditorIcon, zh: '备课编辑器', en: 'Prep Editor' },
+  { id: 'resume', Icon: ResumeIcon, zh: '个人简历', en: 'Resume' }
 ]
 
 function activateOnKey(e: React.KeyboardEvent, fn: () => void): void {
@@ -43,6 +60,7 @@ export function ResizableSidebar({
     showToast,
     updateUiSettings,
     toggleSidebarCollapsed,
+    openSettings,
     settings
   } = useTutor()
 
@@ -127,18 +145,7 @@ export function ResizableSidebar({
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               onClick={() => void toggleSidebarCollapsed()}
             >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-3.5 h-3.5 transition-transform duration-200"
-                style={{ transform: collapsed ? 'rotate(180deg)' : 'rotate(0deg)' }}
-              >
-                <path d="M12.5 5L7.5 10L12.5 15" />
-              </svg>
+              <SidebarToggleIcon size={14} className="transition-transform duration-200" />
             </button>
           </div>
 
@@ -151,11 +158,12 @@ export function ResizableSidebar({
                   role="button"
                   tabIndex={0}
                   title={label}
+                  aria-label={label}
                   className={`nav-item ${activeView === item.id ? 'active' : ''}`}
                   onClick={() => goto(item.id)}
                   onKeyDown={(e) => activateOnKey(e, () => goto(item.id))}
                 >
-                  <span aria-hidden="true" className="text-sm shrink-0">{item.icon}</span>
+                  <item.Icon size={16} className="shrink-0" />
                   <span className="sidebar-label truncate">{label}</span>
                 </div>
               )
@@ -170,12 +178,14 @@ export function ResizableSidebar({
             </span>
             <button
               type="button"
-              className="text-xs hover:underline"
+              className="text-xs inline-flex items-center gap-1 hover:underline"
               style={{ color: collapsed ? 'var(--sidebar-text)' : 'var(--accent)' }}
               title={t('新建学生档案', 'New Student')}
+              aria-label={t('新建学生档案', 'New Student')}
               onClick={onOpenCreateStudent}
             >
-              {collapsed ? '＋' : t('+ 新建', '+ New')}
+              <PlusIcon size={13} />
+              {!collapsed && <span>{t('新建', 'New')}</span>}
             </button>
           </div>
 
@@ -212,7 +222,7 @@ export function ResizableSidebar({
                   <div className="sidebar-label flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button
                       type="button"
-                      className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                      className="px-1 py-0.5 rounded hover:opacity-80"
                       style={{ color: 'var(--sidebar-secondary)' }}
                       title={t(`编辑 ${s.name}`, `Edit ${s.name}`)}
                       aria-label={`Edit ${s.name}`}
@@ -221,11 +231,11 @@ export function ResizableSidebar({
                         onEditStudent(s)
                       }}
                     >
-                      ✎
+                      <EditIcon size={13} />
                     </button>
                     <button
                       type="button"
-                      className="px-1 py-0.5 rounded text-[11px] hover:opacity-80"
+                      className="px-1 py-0.5 rounded hover:opacity-80"
                       style={{ color: 'var(--alert)' }}
                       title={t(`删除 ${s.name}`, `Delete ${s.name}`)}
                       aria-label={`Delete ${s.name}`}
@@ -234,7 +244,7 @@ export function ResizableSidebar({
                         void handleDeleteStudent(s)
                       }}
                     >
-                      ✕
+                      <TrashIcon size={13} />
                     </button>
                   </div>
                 )}
@@ -252,23 +262,13 @@ export function ResizableSidebar({
           <div
             role="button"
             tabIndex={0}
-            title={t('API 设置', 'API Settings')}
-            className={`nav-item ${activeView === 'api' ? 'active' : ''}`}
-            onClick={() => goto('api')}
-            onKeyDown={(e) => activateOnKey(e, () => goto('api'))}
-          >
-            <span aria-hidden="true" className="text-sm shrink-0">🔑</span>
-            <span className="sidebar-label truncate">{t('API 设置', 'API Settings')}</span>
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
             title={t('设置', 'Settings')}
-            className={`nav-item ${activeView === 'settings' ? 'active' : ''}`}
-            onClick={() => goto('settings')}
-            onKeyDown={(e) => activateOnKey(e, () => goto('settings'))}
+            aria-label={t('设置', 'Settings')}
+            className={`nav-item ${activeView === 'settings' || activeView === 'api' ? 'active' : ''}`}
+            onClick={() => openSettings('appearance')}
+            onKeyDown={(e) => activateOnKey(e, () => openSettings('appearance'))}
           >
-            <span aria-hidden="true" className="text-sm shrink-0">⚙</span>
+            <SettingsIcon size={16} className="shrink-0" />
             <span className="sidebar-label truncate">{t('设置', 'Settings')}</span>
           </div>
         </div>

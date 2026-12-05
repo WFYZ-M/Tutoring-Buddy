@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MasteryStatus, MaterialCategory, MaterialWithStudent } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
+import {
+  AlertIcon,
+  EditIcon,
+  ExternalLinkIcon,
+  FileIcon,
+  TrashIcon,
+  UploadIcon
+} from '../../components/common/Icons'
 
 const MASTERY_LABEL: Record<MasteryStatus, string> = {
   unmastered: '待攻克',
@@ -33,7 +41,7 @@ function toBase64Utf8(text: string): string {
 }
 
 export function MistakesView(): React.ReactElement {
-  const { t, students, searchQuery, refreshActiveStudent, showToast } = useTutor()
+  const { t, students, searchQuery, refreshActiveStudent, showToast, emitBuddyEvent } = useTutor()
   const [items, setItems] = useState<MaterialWithStudent[]>([])
   const [loading, setLoading] = useState(true)
   const [studentFilter, setStudentFilter] = useState<number | 'all'>('all')
@@ -43,6 +51,7 @@ export function MistakesView(): React.ReactElement {
   const [showPaper, setShowPaper] = useState(false)
   const [paperDraft, setPaperDraft] = useState('')
   const [removeDiskOnDelete, setRemoveDiskOnDelete] = useState(false)
+  const [error, setError] = useState<{ message: string; retry: () => Promise<void> } | null>(null)
 
   // Inline edit state
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -51,15 +60,18 @@ export function MistakesView(): React.ReactElement {
   const [editNote, setEditNote] = useState('')
 
   const load = useCallback(async () => {
+    setError(null)
     try {
       const all = await window.tutorApi.listAllMaterials()
       setItems(all.filter((m) => m.category === 'mistake' || m.category === 'exam' || m.category === 'weakness_source'))
     } catch (err) {
-      showToast(`加载失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('加载失败', 'Load failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: load })
+      showToast(message)
     } finally {
       setLoading(false)
     }
-  }, [showToast])
+  }, [showToast, t])
 
   useEffect(() => {
     void load()
@@ -104,39 +116,48 @@ export function MistakesView(): React.ReactElement {
   const openPaperPreview = (): void => {
     setPaperDraft(buildPaperMarkdown(chosen))
     setShowPaper(true)
+    emitBuddyEvent({ type: 'paper_gen' })
   }
 
   const upload = async (): Promise<void> => {
     if (!uploadStudent) {
-      showToast('请先选择要归档的学生')
+      showToast(t('请先选择要归档的学生', 'Select a student to archive first'))
       return
     }
+    setError(null)
     try {
       const added = await window.tutorApi.pickAndArchiveStudentFiles({ studentId: uploadStudent, category: 'mistake' })
-      if (added.length > 0) showToast(`已归档 ${added.length} 个文件`)
+      if (added.length > 0) showToast(t(`已归档 ${added.length} 个文件`, `Archived ${added.length} file(s)`))
       await load()
       await refreshActiveStudent()
     } catch (err) {
-      showToast(`归档失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('归档失败', 'Archive failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: upload })
+      showToast(message)
     }
   }
 
   const openFile = async (path: string): Promise<void> => {
     try {
       const r = await window.tutorApi.openRelativeFile(path)
-      if (!r.ok) showToast(r.error || '打开失败')
+      if (!r.ok) showToast(r.error || t('打开失败', 'Open failed'))
     } catch (err) {
-      showToast(`打开失败：${err instanceof Error ? err.message : String(err)}`)
+      showToast(`${t('打开失败', 'Open failed')}：${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
   const cycle = async (m: MaterialWithStudent): Promise<void> => {
+    setError(null)
     try {
-      await window.tutorApi.updateMaterial(m.id, { mastery_status: MASTERY_NEXT[m.mastery_status] })
+      const next = MASTERY_NEXT[m.mastery_status]
+      await window.tutorApi.updateMaterial(m.id, { mastery_status: next })
       await load()
       await refreshActiveStudent()
+      if (next === 'mastered') emitBuddyEvent({ type: 'celebrate' })
     } catch (err) {
-      showToast(`更新失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('更新失败', 'Update failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: () => cycle(m) })
+      showToast(message)
     }
   }
 
@@ -149,9 +170,10 @@ export function MistakesView(): React.ReactElement {
 
   const saveEdit = async (id: number): Promise<void> => {
     if (!editTitle.trim()) {
-      showToast('标题不能为空')
+      showToast(t('标题不能为空', 'Title cannot be empty'))
       return
     }
+    setError(null)
     try {
       await window.tutorApi.updateMaterial(id, {
         title: editTitle.trim(),
@@ -161,9 +183,11 @@ export function MistakesView(): React.ReactElement {
       setEditingId(null)
       await load()
       await refreshActiveStudent()
-      showToast('已保存错题修改')
+      showToast(t('已保存错题修改', 'Mistake updated'))
     } catch (err) {
-      showToast(`保存失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('保存失败', 'Save failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: () => saveEdit(id) })
+      showToast(message)
     }
   }
 
@@ -182,9 +206,11 @@ export function MistakesView(): React.ReactElement {
       if (editingId === m.id) setEditingId(null)
       await load()
       await refreshActiveStudent()
-      showToast('已删除')
+      showToast(t('已删除', 'Deleted'))
     } catch (err) {
-      showToast(`删除失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('删除失败', 'Delete failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: () => deleteOne(m) })
+      showToast(message)
     }
   }
 
@@ -230,9 +256,12 @@ export function MistakesView(): React.ReactElement {
         files: [{ name: `复习组卷清单_${new Date().toISOString().slice(0, 10)}.md`, base64: toBase64Utf8(paperDraft) }]
       })
       await refreshActiveStudent()
-      showToast('已归档至该学生备课资料')
+      emitBuddyEvent({ type: 'paper_gen' })
+      showToast(t('已归档至该学生备课资料', 'Archived to student materials'))
     } catch (err) {
-      showToast(`归档失败：${err instanceof Error ? err.message : String(err)}`)
+      const message = `${t('归档失败', 'Archive failed')}：${err instanceof Error ? err.message : String(err)}`
+      setError({ message, retry: archivePaper })
+      showToast(message)
     }
   }
 
@@ -255,6 +284,26 @@ export function MistakesView(): React.ReactElement {
         </p>
       </div>
 
+      {error ? (
+        <div
+          className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs"
+          style={{ background: 'var(--alert-soft)', color: 'var(--alert)', border: '1px solid var(--alert)' }}
+          role="alert"
+        >
+          <span className="flex items-center gap-1.5 min-w-0">
+            <AlertIcon size={14} className="shrink-0" />
+            <span className="truncate">{error.message}</span>
+          </span>
+          <button
+            type="button"
+            className="btn-ghost py-0.5 px-2 text-xs shrink-0"
+            onClick={() => void error.retry()}
+          >
+            {t('重试', 'Retry')}
+          </button>
+        </div>
+      ) : null}
+
       <div className="card-surface p-4 flex items-center gap-2.5 flex-wrap">
         <select
           className="input-dark !w-auto min-w-[160px]"
@@ -267,26 +316,31 @@ export function MistakesView(): React.ReactElement {
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </select>
-        <button type="button" className="btn-primary" onClick={() => void upload()}>
-          {t('+ 上传错题/试卷归档', '+ Upload Mistake / Exam')}
+        <button type="button" className="btn-primary inline-flex items-center gap-1.5" onClick={() => void upload()}>
+          <UploadIcon size={14} />
+          {t('上传错题/试卷归档', 'Upload Mistake / Exam')}
         </button>
         <div className="flex items-center gap-2 ml-auto flex-wrap">
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost inline-flex items-center gap-1.5"
             style={{ color: 'var(--alert)' }}
             disabled={selected.size === 0}
             onClick={() => void deleteSelected()}
           >
-            {t('批量删除', 'Batch Delete')}{selected.size > 0 ? ` (${selected.size})` : ''}
+            <TrashIcon size={14} />
+            {t('批量删除', 'Batch Delete')}
+            {selected.size > 0 ? <span className="tabular-nums">({selected.size})</span> : null}
           </button>
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-ghost inline-flex items-center gap-1.5"
             disabled={selected.size === 0}
             onClick={openPaperPreview}
           >
-            📄 {t('生成复习组卷清单', 'Build Review Sheet')}{selected.size > 0 ? ` (${selected.size})` : ''}
+            <FileIcon size={14} />
+            {t('生成复习组卷清单', 'Build Review Sheet')}
+            {selected.size > 0 ? <span className="tabular-nums">({selected.size})</span> : null}
           </button>
         </div>
       </div>
@@ -327,11 +381,12 @@ export function MistakesView(): React.ReactElement {
         </div>
 
         {loading ? (
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>加载中…</div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('加载中…', 'Loading…')}</div>
         ) : shown.length === 0 ? (
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无匹配的错题或试卷</div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('暂无匹配的错题或试卷', 'No matching mistakes or exams')}</div>
         ) : (
-          shown.map((m) => (
+          <div className="max-h-[32rem] overflow-y-auto pr-1 space-y-2">
+          {shown.map((m) => (
             <div key={m.id} className="card-inner p-3 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <input
@@ -356,22 +411,29 @@ export function MistakesView(): React.ReactElement {
                 >
                   {masteryText(m.mastery_status)}
                 </button>
-                <button type="button" className="btn-ghost py-1 px-2 text-xs" onClick={() => void openFile(m.relative_path)}>
+                <button
+                  type="button"
+                  className="btn-ghost py-1 px-2 text-xs inline-flex items-center gap-1"
+                  onClick={() => void openFile(m.relative_path)}
+                >
+                  <ExternalLinkIcon size={12} />
                   {t('打开', 'Open')}
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost py-1 px-2 text-xs"
+                  className="btn-ghost py-1 px-2 text-xs inline-flex items-center gap-1"
                   onClick={() => (editingId === m.id ? setEditingId(null) : startEdit(m))}
                 >
+                  <EditIcon size={12} />
                   {editingId === m.id ? t('取消', 'Cancel') : t('编辑', 'Edit')}
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost py-1 px-2 text-xs"
+                  className="btn-ghost py-1 px-2 text-xs inline-flex items-center gap-1"
                   style={{ color: 'var(--alert)' }}
                   onClick={() => void deleteOne(m)}
                 >
+                  <TrashIcon size={12} />
                   {t('删除', 'Delete')}
                 </button>
               </div>
@@ -408,22 +470,24 @@ export function MistakesView(): React.ReactElement {
                 </div>
               )}
             </div>
-          ))
+          ))}
+          </div>
         )}
       </div>
 
       {showPaper && (
         <div className="card-surface p-4 space-y-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-sm font-semibold">复习组卷清单（可直接编辑后复制或归档）</h2>
-            <button type="button" className="btn-primary ml-auto" onClick={() => void copyPaper()}>
-              复制组卷清单
+            <h2 className="text-sm font-semibold">{t('复习组卷清单（可直接编辑后复制或归档）', 'Review Sheet (edit, copy, or archive)')}</h2>
+            <button type="button" className="btn-primary ml-auto inline-flex items-center gap-1.5" onClick={() => void copyPaper()}>
+              <FileIcon size={14} />
+              {t('复制组卷清单', 'Copy Sheet')}
             </button>
             <button type="button" className="btn-ghost" onClick={() => void archivePaper()}>
-              归档至该学生备课资料
+              {t('归档至该学生备课资料', 'Archive to Student Materials')}
             </button>
             <button type="button" className="btn-ghost" onClick={() => setShowPaper(false)}>
-              关闭
+              {t('关闭', 'Close')}
             </button>
           </div>
           <textarea

@@ -1,5 +1,6 @@
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename } from 'node:path'
+import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type {
   BootstrapData,
@@ -37,6 +38,18 @@ export interface AppRuntimeContext {
 }
 
 export function registerTutorIpc(ctx: AppRuntimeContext): void {
+  ipcMain.handle('tb:getAppVersion', (): string => {
+    try {
+      return app.getVersion()
+    } catch {
+      try {
+        const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version?: string }
+        return packageJson.version || '0.0.0'
+      } catch {
+        return '0.0.0'
+      }
+    }
+  })
   ipcMain.handle('tb:getBootstrap', (): BootstrapData => {
     const db = ctx.getDb()
     const settings = db.getSettings()

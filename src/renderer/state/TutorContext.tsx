@@ -2,11 +2,17 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type {
   ApiProfile,
   AppLocale,
+  BuddyEventInput,
+  BuddyEventPriority,
+  BuddyEventState,
+  BuddyEventType,
   DataRootInfo,
   NavViewId,
   QuadrantId,
   Student,
   StudentDetailBundle,
+  SettingsSectionId,
+  TeachingTabId,
   ThemeId,
   TutorResumeDto,
   UiSettings
@@ -52,6 +58,14 @@ export interface TutorContextValue {
   t: (zh: string, en: string) => string
   activeView: NavViewId
   setActiveView: (view: NavViewId) => void
+  settingsSection: SettingsSectionId
+  setSettingsSection: (section: SettingsSectionId) => void
+  openSettings: (section?: SettingsSectionId) => void
+  teachingTab: TeachingTabId
+  setTeachingTab: (tab: TeachingTabId) => void
+  buddyEvent: BuddyEventState | null
+  emitBuddyEvent: (event: BuddyEventType | BuddyEventInput) => void
+  clearBuddyEvent: () => void
   searchQuery: string
   setSearchQuery: (q: string) => void
   students: Student[]
@@ -97,7 +111,15 @@ const FALLBACK_SETTINGS: UiSettings = {
   slotOrder: ['profile', 'teaching', 'finance', 'reminders'],
   showPaletteBar: false,
   hideMoney: false,
-  activeStudentId: null
+  activeStudentId: null,
+  showOrnaments: true,
+  buddyMode: 'turtle',
+  buddyHoverStand: true,
+  buddySnapEnabled: true,
+  buddyEventReaction: true,
+  buddyNapEnabled: true,
+  buddyAnchor: { edge: 'right', ratio: 0.85 },
+  buddySnoozeUntil: null
 }
 
 export function TutorProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -105,6 +127,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
   const [dataRoot, setDataRoot] = useState<DataRootInfo | null>(null)
   const [settings, setSettings] = useState<UiSettings>(FALLBACK_SETTINGS)
   const [activeView, setActiveView] = useState<NavViewId>('students')
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('appearance')
+  const [teachingTab, setTeachingTab] = useState<TeachingTabId>('scores')
+  const [buddyEvent, setBuddyEvent] = useState<BuddyEventState | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [students, setStudents] = useState<Student[]>([])
   const [activeStudentBundle, setActiveStudentBundle] = useState<StudentDetailBundle | null>(null)
@@ -116,6 +141,51 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const buddyEventRef = useRef<BuddyEventState | null>(null)
+  const buddyEventTimeRef = useRef(0)
+  const buddyEventIdRef = useRef(0)
+  const buddyEventTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearBuddyEvent = useCallback(() => {
+    if (buddyEventTimerRef.current) clearTimeout(buddyEventTimerRef.current)
+    buddyEventRef.current = null
+    setBuddyEvent(null)
+  }, [])
+
+  useEffect(() => () => {
+    if (buddyEventTimerRef.current) clearTimeout(buddyEventTimerRef.current)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+  }, [])
+
+  const emitBuddyEvent = useCallback((input: BuddyEventType | BuddyEventInput) => {
+    const event: BuddyEventInput = typeof input === 'string' ? { type: input } : input
+    const priority: BuddyEventPriority = event.priority ?? 'normal'
+    const current = buddyEventRef.current
+    const rank = (value: BuddyEventPriority): number => value === 'high' ? 2 : value === 'normal' ? 1 : 0
+    const now = Date.now()
+    if (current?.sticky && rank(priority) <= rank(current.priority ?? 'normal')) return
+    if (current && rank(priority) < rank(current.priority ?? 'normal')) return
+    if (current && rank(priority) <= rank(current.priority ?? 'normal') && now - buddyEventTimeRef.current < 2000) return
+    if (buddyEventTimerRef.current) clearTimeout(buddyEventTimerRef.current)
+    const next: BuddyEventState = { ...event, id: ++buddyEventIdRef.current, timestamp: now }
+    buddyEventRef.current = next
+    buddyEventTimeRef.current = now
+    setBuddyEvent(next)
+    if (!next.sticky) buddyEventTimerRef.current = setTimeout(() => {
+      buddyEventRef.current = null
+      setBuddyEvent(null)
+    }, Math.max(0, next.durationMs ?? 2600))
+  }, [])
+
+  const setView = useCallback((view: NavViewId) => {
+    setActiveView(view)
+    if (view === 'api') setSettingsSection('api')
+  }, [])
+
+  const openSettings = useCallback((section: SettingsSectionId = 'appearance') => {
+    setSettingsSection(section)
+    setActiveView('settings')
+  }, [])
 
   const locale: AppLocale = settings.locale === 'en' ? 'en' : 'zh'
 
@@ -204,11 +274,11 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
   const selectStudent = useCallback(async (studentId: number) => {
     const detail = await window.tutorApi.getStudentDetail(studentId)
     setActiveStudentBundle(detail)
-    setActiveView('students')
+    setView('students')
     setMobileSidebarOpen(false)
     const saved = await window.tutorApi.updateSettings({ activeStudentId: studentId })
     setSettings(saved)
-  }, [])
+  }, [setView])
 
   const refreshActiveStudent = useCallback(async () => {
     const list = await window.tutorApi.listStudents()
@@ -245,7 +315,6 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
       finance: true,
       reminders: true
     })
-    setQuickNotesOpen(true)
   }, [])
 
   const collapseAllQuadrants = useCallback(() => {
@@ -255,14 +324,13 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
       finance: false,
       reminders: false
     })
-    setQuickNotesOpen(false)
   }, [])
 
   const toggleAllPanels = useCallback(() => {
-    const allOpen = Object.values(openQuadrants).every(Boolean) && quickNotesOpen
+    const allOpen = Object.values(openQuadrants).every(Boolean)
     if (allOpen) collapseAllQuadrants()
     else expandAllQuadrants()
-  }, [openQuadrants, quickNotesOpen, collapseAllQuadrants, expandAllQuadrants])
+  }, [openQuadrants, collapseAllQuadrants, expandAllQuadrants])
 
   const swapQuadrantSlots = useCallback(
     async (fromIdx: number, toIdx: number) => {
@@ -316,7 +384,15 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
         locale,
         t,
         activeView,
-        setActiveView,
+        setActiveView: setView,
+        settingsSection,
+        setSettingsSection,
+        openSettings,
+        teachingTab,
+        setTeachingTab,
+        buddyEvent,
+        emitBuddyEvent,
+        clearBuddyEvent,
         searchQuery,
         setSearchQuery,
         students,

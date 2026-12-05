@@ -43,7 +43,9 @@
     },
     "files": [
       "out/**/*",
-      "database/**/*"
+      "database/**/*",
+      "build/icon.ico",
+      "build/icon_512.png"
     ],
     "extraResources": [
       {
@@ -52,7 +54,8 @@
       }
     ],
     "win": {
-      "signAndEditExecutable": false,
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true,
       "target": [
         "portable",
         "dir"

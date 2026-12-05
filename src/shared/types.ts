@@ -36,6 +36,18 @@ export type ThemeId =
   | 'm09'
   | 'warm'
   | 'prism'
+  | 'd01' | 'd02' | 'd03'
+  | 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c06' | 'c07' | 'c08' | 'c09'
+
+export type BuddyMode = 'turtle' | 'piggy' | 'duo' | 'off'
+export type BuddyEdge = 'left' | 'right' | 'top' | 'bottom'
+export interface BuddyAnchor { edge: BuddyEdge; ratio: number }
+export type SettingsSectionId = 'appearance' | 'buddy' | 'api' | 'sync' | 'data' | 'about'
+export type TeachingTabId = 'scores' | 'calendar' | 'weakness' | 'materials'
+export type BuddyEventType = 'idle' | 'standing' | 'thunder_thinking' | 'thinking' | 'money' | 'celebrate' | 'cheer' | 'commute' | 'archive' | 'paper_gen' | 'resume' | 'grading' | 'remind' | 'sleep'
+export type BuddyEventPriority = 'low' | 'normal' | 'high'
+export interface BuddyEventInput { type: BuddyEventType; message?: string; durationMs?: number; priority?: BuddyEventPriority; sticky?: boolean }
+export interface BuddyEventState extends BuddyEventInput { id: number; timestamp: number }
 
 export type LessonStatus = 'scheduled' | 'completed' | 'canceled'
 export type MaterialCategory = 'handout' | 'exam' | 'homework' | 'mistake' | 'weakness_source'
@@ -53,6 +65,14 @@ export interface UiSettings {
   showPaletteBar: boolean
   hideMoney: boolean
   activeStudentId: number | null
+  showOrnaments: boolean
+  buddyMode: BuddyMode
+  buddyHoverStand: boolean
+  buddySnapEnabled: boolean
+  buddyEventReaction: boolean
+  buddyNapEnabled: boolean
+  buddyAnchor: BuddyAnchor
+  buddySnoozeUntil: number | null
 }
 
 export interface ReminderItem {
@@ -325,6 +345,7 @@ export interface UploadedFilePayload {
 }
 
 export interface TutorBuddyApi {
+  getAppVersion(): Promise<string>
   getBootstrap(): Promise<BootstrapData>
   updateSettings(patch: Partial<UiSettings>): Promise<UiSettings>
   getDataRootInfo(): Promise<DataRootInfo>
