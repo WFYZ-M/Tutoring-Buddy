@@ -3,6 +3,7 @@ import type { Student } from '@shared/types'
 import { TutorProvider, useTutor } from './state/TutorContext'
 import { TopTitleBar } from './components/layout/TopTitleBar'
 import { ResizableSidebar } from './components/layout/ResizableSidebar'
+import { MobileBottomNav } from './components/layout/MobileBottomNav'
 import { CreateStudentModal } from './components/student/CreateStudentModal'
 import { ToastBar } from './components/common/ToastBar'
 import { BuddyCompanion } from './components/common/BuddyCompanion'
@@ -189,6 +190,7 @@ function WorkspaceShell(): React.ReactElement {
           )}
         </main>
       </div>
+      <MobileBottomNav />
       <BuddyCompanion />
       <CreateStudentModal
         open={studentModalOpen}
