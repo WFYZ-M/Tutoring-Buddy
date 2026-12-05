@@ -24,7 +24,7 @@ v1.2.0.1 主要能力：
 - **Android（Capacitor）与 iPhone（PWA）**：同一套界面适配移动端底部导航与 390×844 等小屏视口。
 - **GitHub Releases 更新提醒**：启动后静默检查一次新版本（可关闭），顶栏显示新版徽章，可前往下载或忽略此版本；离线、超时、限流均静默处理。
 
-详细操作手册：[docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)
+详细操作手册：[docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md) · 更新日志：[CHANGELOG.md](./CHANGELOG.md)
 
 ### 下载与安装（Windows）
 
@@ -151,7 +151,7 @@ Highlights of v1.2.0.1:
 - **Android (Capacitor) & iPhone (PWA)** — the same UI with a mobile bottom navigation, tuned for small viewports such as 390×844.
 - **GitHub Releases update reminder** — one silent check shortly after launch (can be disabled), a title-bar badge for new versions with Download / Ignore actions; offline, timeouts and rate limits fail quietly.
 
-Full manual (Chinese): [docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md)
+Full manual (Chinese): [docs/Tutoring_Buddy_使用说明.md](./docs/Tutoring_Buddy_%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md) · Changelog: [CHANGELOG.md](./CHANGELOG.md)
 
 ### Download (Windows)
 
