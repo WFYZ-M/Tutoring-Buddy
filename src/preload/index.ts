@@ -56,6 +56,7 @@ const tutorApi: TutorBuddyApi = {
 
   generateAiPersona: (studentId) => ipcRenderer.invoke('tb:generateAiPersona', studentId),
   generateAiWeaknessReport: (studentId) => ipcRenderer.invoke('tb:generateAiWeaknessReport', studentId),
+  chatWithBuddy: (input) => ipcRenderer.invoke('tb:chatWithBuddy', input),
 
   listPublicFiles: () => ipcRenderer.invoke('tb:listPublicFiles'),
   pickAndAddPublicFiles: (category) => ipcRenderer.invoke('tb:pickAndAddPublicFiles', category),

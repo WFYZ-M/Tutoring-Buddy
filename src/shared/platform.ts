@@ -18,7 +18,7 @@ export type AppPlatform = 'electron' | 'capacitor' | 'pwa'
 const UPDATE_OWNER: string = 'WFYZ-M'
 const UPDATE_REPO: string = 'Tutoring-Buddy'
 const UPDATE_TIMEOUT_MS = 5000
-const UPDATE_CURRENT_VERSION = '1.2.0.1'
+const UPDATE_CURRENT_VERSION = '1.3.0.1'
 
 function compareVersionStrings(a: string, b: string): number {
   const parse = (value: string): number[] => {
@@ -147,9 +147,13 @@ export function createPlatformBridge(): PlatformBridge {
 const emptySettings: UiSettings = {
   theme: 'h09', uiScale: 1, sidebarWidth: 208, sidebarCollapsed: false, locale: 'zh',
   slotOrder: ['profile', 'teaching', 'finance', 'reminders'], showPaletteBar: false, hideMoney: false,
-  activeStudentId: null, showOrnaments: true, buddyMode: 'turtle', buddyHoverStand: true,
-  buddySnapEnabled: true, buddyEventReaction: true, buddyNapEnabled: true,
-  buddyAnchor: { edge: 'right', ratio: 0.85 }, buddySnoozeUntil: null,
+  activeStudentId: null, showOrnaments: true, splashStyle: 'folio', buddyMode: 'turtle', buddySize: 84,
+  buddyAppearance: 'cutout', buddyOpacity: 0.96, buddyMotion: 'lively', buddyChattiness: 'balanced',
+  buddyHoverStand: true, buddyPeekEnabled: true, buddySnapEnabled: false, buddyPositionLocked: false,
+  buddyEventReaction: true, buddyNapEnabled: true, buddyStrollEnabled: true, buddySoundEnabled: true,
+  buddyDoubleClickAction: 'pet', buddyAccessory: 'none', buddyNicknames: { turtle: '', piggy: '' },
+  buddyAnchor: { edge: 'right', ratio: 0.85 }, buddyFreePos: null, buddySnoozeUntil: null,
+  buddyBondXp: 0, buddyPetCount: 0,
   syncMode: 'none', webdavConfig: { url: '', username: '', encryptedPassword: '', remotePath: '/TutorDeskSync' },
   supabaseConfig: { url: '', anonKey: '', bucketName: 'tutor-files' }, lastSyncAt: null,
   lastSyncStatus: null, autoCheckUpdates: true, ignoredReleaseTag: null
@@ -159,7 +163,15 @@ export function createWebPlatformTutorApi(): TutorBuddyApi {
   const bridge = createPlatformBridge()
   const now = (): string => new Date().toISOString()
   const studentDefaults = async (): Promise<Student[]> => bridge.db.all<Student>('students')
-  const settings = async (): Promise<UiSettings> => (await bridge.db.get<{ id: string; value: UiSettings }>('ui_settings', 'settings'))?.value ?? emptySettings
+  const settings = async (): Promise<UiSettings> => {
+    const merged = {
+      ...emptySettings,
+      ...((await bridge.db.get<{ id: string; value: Partial<UiSettings> }>('ui_settings', 'settings'))?.value ?? {})
+    }
+    if ((merged.buddyMode as string) === 'duo') merged.buddyMode = 'turtle'
+    if (!['folio', 'tiles', 'buddy', 'aperture', 'off'].includes(merged.splashStyle as string)) merged.splashStyle = 'folio'
+    return merged
+  }
   const saveSetting = async (value: UiSettings): Promise<void> => bridge.db.put('ui_settings', { id: 'settings', value })
   const exportSnapshot = async (): Promise<SyncSnapshot> => ({
     version: 1, exportedAt: now(), deviceId: 'browser-local',
@@ -342,7 +354,7 @@ export function createWebPlatformTutorApi(): TutorBuddyApi {
     createLedgerEntry: async (input: CreateLedgerEntryInput) => saveRow('ledger_entries', { id: await nextId('ledger_entries'), student_id: input.student_id, lesson_id: input.lesson_id ?? null, entry_date: input.entry_date ?? now().slice(0, 10), entry_type: input.entry_type, category: input.category, amount: input.amount, note: input.note ?? null, attachment_path: input.attachment_path ?? null, created_at: now() }),
     deleteLedgerEntry: async (id) => { const row = await bridge.db.get<LedgerEntry>('ledger_entries', id); if (row) await bridge.db.put('ledger_entries', { ...row, deleted_at: now(), updated_at: now() }) },
     getResume, saveResume: async (input: SaveResumeInput) => { const next: TutorResumeDto = { id: 1, ...input, updated_at: now() }; await bridge.db.put('tutor_resume', next); return next },
-    listApiProfiles: async () => bridge.db.all<ApiProfile>('api_profiles'), saveApiProfile: async (input: SaveApiProfileInput) => { const id = input.id ?? Date.now(); const value = { ...input, id, is_active: input.is_active ? 1 : 0, created_at: now() } as ApiProfile; await bridge.db.put('api_profiles', value); return api.listApiProfiles() }, setActiveApiProfile: async (id) => { const list = await api.listApiProfiles(); for (const p of list) await bridge.db.put('api_profiles', { ...p, is_active: p.id === id ? 1 : 0 }); return api.listApiProfiles() }, deleteApiProfile: async (id) => { await bridge.db.delete('api_profiles', id); return api.listApiProfiles() }, testApiConnection: async () => ({ ok: false, message: 'Connection testing is unavailable in the browser adapter.' }), generateAiPersona: async () => { throw new Error('AI features are unavailable in the browser adapter.') }, generateAiWeaknessReport: async () => { throw new Error('AI features are unavailable in the browser adapter.') },
+    listApiProfiles: async () => bridge.db.all<ApiProfile>('api_profiles'), saveApiProfile: async (input: SaveApiProfileInput) => { const id = input.id ?? Date.now(); const value = { ...input, id, is_active: input.is_active ? 1 : 0, created_at: now() } as ApiProfile; await bridge.db.put('api_profiles', value); return api.listApiProfiles() }, setActiveApiProfile: async (id) => { const list = await api.listApiProfiles(); for (const p of list) await bridge.db.put('api_profiles', { ...p, is_active: p.id === id ? 1 : 0 }); return api.listApiProfiles() }, deleteApiProfile: async (id) => { await bridge.db.delete('api_profiles', id); return api.listApiProfiles() }, testApiConnection: async () => ({ ok: false, message: 'Connection testing is unavailable in the browser adapter.' }), generateAiPersona: async () => { throw new Error('AI features are unavailable in the browser adapter.') }, generateAiWeaknessReport: async () => { throw new Error('AI features are unavailable in the browser adapter.') }, chatWithBuddy: async () => ({ reply: '', expression: 'cheer', source: 'local' }),
     listPublicFiles: async () => bridge.db.all<PublicLibraryFile>('public_files'), pickAndAddPublicFiles: async () => [], renamePublicFile: async () => [], deletePublicFile: async () => [],
     listPrepNotes: async () => bridge.db.all<PrepNoteItem>('prep_notes'), savePrepNote: async (input) => { const item = { ...input, id: input.id ?? `note_${Date.now()}`, studentId: input.studentId ?? null, updatedAt: now() }; await bridge.db.put('prep_notes', item); return item }, deletePrepNote: async (id) => bridge.db.delete('prep_notes', id),
     listQuickNotes: async (id) => (await bridge.db.all<QuickNote>('student_quick_notes')).filter((note) => note.student_id === id && !note.deleted_at), createQuickNote: async (input) => { const note: QuickNote = { id: `qn_${crypto.randomUUID()}`, ...input, tag: input.tag ?? '', created_at: now(), sync_uuid: crypto.randomUUID(), updated_at: now(), deleted_at: null }; await bridge.db.put('student_quick_notes', note); return note }, deleteQuickNote: async (id) => { const row = await bridge.db.get<QuickNote>('student_quick_notes', id); if (row) await bridge.db.put('student_quick_notes', { ...row, deleted_at: now(), updated_at: now() }) }

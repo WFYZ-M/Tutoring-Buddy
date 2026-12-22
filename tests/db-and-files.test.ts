@@ -301,3 +301,63 @@ test('local backup export is sanitized and merge-import is additive, idempotent 
     try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
   }
 })
+
+test('buddy customization settings persist and clamp invalid bounds cleanly', () => {
+  const tempBase = mkdtempSync(join(tmpdir(), 'tutordesk-buddy-settings-'))
+  try {
+    const info = ensureTutorDeskDirs(join(tempBase, 'TutorDesk'))
+    const db = new TutorDatabase(info.dbPath, info.dataRootPath)
+    try {
+      const defaults = db.getSettings()
+      assert.equal(defaults.buddySize, 84)
+      assert.equal(defaults.buddyAppearance, 'cutout')
+      assert.equal(defaults.buddyMotion, 'lively')
+      assert.equal(defaults.buddyChattiness, 'balanced')
+      assert.equal(defaults.buddyAccessory, 'none')
+      assert.equal(defaults.buddyFreePos, null)
+
+      const saved = db.updateSettings({
+        buddySize: 999,
+        buddyOpacity: 0.1,
+        buddyAppearance: 'badge',
+        buddyMotion: 'gentle',
+        buddyChattiness: 'chatty',
+        buddyAccessory: 'grad_cap',
+        buddyPositionLocked: true,
+        buddyPeekEnabled: false,
+        buddyStrollEnabled: true,
+        buddySoundEnabled: false,
+        buddyDoubleClickAction: 'pomodoro',
+        buddyNicknames: { turtle: '  慢悠悠博士  ', piggy: '小元气' },
+        buddyFreePos: { xRatio: 1.5, yRatio: -0.2 },
+        buddyBondXp: 120,
+        buddyPetCount: 15
+      })
+      assert.equal(saved.buddySize, 152)
+      assert.equal(saved.buddyOpacity, 0.45)
+      assert.equal(saved.buddyAppearance, 'badge')
+      assert.equal(saved.buddyAccessory, 'grad_cap')
+      assert.deepEqual(saved.buddyNicknames, { turtle: '慢悠悠博士', piggy: '小元气' })
+      assert.deepEqual(saved.buddyFreePos, { xRatio: 1, yRatio: 0 })
+      assert.equal(saved.buddyBondXp, 120)
+      assert.equal(saved.buddyPetCount, 15)
+
+      const reloaded = db.getSettings()
+      assert.equal(reloaded.buddySize, 152)
+      assert.equal(reloaded.buddyDoubleClickAction, 'pomodoro')
+      assert.equal(reloaded.buddyPositionLocked, true)
+
+      // Launch splash style defaults to ceremonial 'folio', persists all 5 valid modes, and rejects invalid values
+      assert.equal(defaults.splashStyle, 'folio')
+      for (const style of ['tiles', 'buddy', 'aperture', 'off', 'folio'] as const) {
+        assert.equal(db.updateSettings({ splashStyle: style }).splashStyle, style)
+        assert.equal(db.getSettings().splashStyle, style)
+      }
+      assert.equal(db.updateSettings({ splashStyle: 'invalid' as never }).splashStyle, 'folio')
+    } finally {
+      db.close()
+    }
+  } finally {
+    try { rmSync(tempBase, { recursive: true, force: true }) } catch { /* ignore transient Windows file lock on temp dir cleanup */ }
+  }
+})

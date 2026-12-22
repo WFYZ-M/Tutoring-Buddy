@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { writeBootSplashCache } from '@renderer/components/common/LaunchSplash'
 import type {
   ApiProfile,
   AppLocale,
@@ -101,6 +102,8 @@ export interface TutorContextValue {
   showToast: (msg: string) => void
   mobileSidebarOpen: boolean
   setMobileSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
+  splashReplayNonce: number
+  triggerSplashReplay: () => void
 }
 
 const TutorContext = createContext<TutorContextValue | null>(null)
@@ -116,13 +119,29 @@ const FALLBACK_SETTINGS: UiSettings = {
   hideMoney: false,
   activeStudentId: null,
   showOrnaments: true,
+  splashStyle: 'folio',
   buddyMode: 'turtle',
+  buddySize: 84,
+  buddyAppearance: 'cutout',
+  buddyOpacity: 0.96,
+  buddyMotion: 'lively',
+  buddyChattiness: 'balanced',
   buddyHoverStand: true,
-  buddySnapEnabled: true,
+  buddyPeekEnabled: true,
+  buddySnapEnabled: false,
+  buddyPositionLocked: false,
   buddyEventReaction: true,
   buddyNapEnabled: true,
+  buddyStrollEnabled: true,
+  buddySoundEnabled: true,
+  buddyDoubleClickAction: 'pet',
+  buddyAccessory: 'none',
+  buddyNicknames: { turtle: '', piggy: '' },
   buddyAnchor: { edge: 'right', ratio: 0.85 },
+  buddyFreePos: null,
   buddySnoozeUntil: null,
+  buddyBondXp: 0,
+  buddyPetCount: 0,
   syncMode: 'none',
   webdavConfig: { url: '', username: '', encryptedPassword: '', remotePath: '/TutorDeskSync' },
   supabaseConfig: { url: '', anonKey: '', bucketName: 'tutor-files' },
@@ -150,6 +169,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
   const [apiProfiles, setApiProfiles] = useState<ApiProfile[]>([])
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [splashReplayNonce, setSplashReplayNonce] = useState(0)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const buddyEventRef = useRef<BuddyEventState | null>(null)
   const buddyEventTimeRef = useRef(0)
@@ -204,6 +224,10 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     [locale]
   )
 
+  const triggerSplashReplay = useCallback(() => {
+    setSplashReplayNonce((n) => n + 1)
+  }, [])
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg)
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -223,6 +247,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     const boot = await window.tutorApi.getBootstrap()
     setDataRoot(boot.dataRoot)
     setSettings(boot.settings)
+    writeBootSplashCache(boot.settings)
     setStudents(boot.students)
     setActiveStudentBundle(boot.activeStudentBundle)
     setResumeState(boot.resume)
@@ -241,6 +266,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
     setSettings((prev) => ({ ...prev, ...patch }))
     const saved = await window.tutorApi.updateSettings(patch)
     setSettings(saved)
+    writeBootSplashCache(saved)
   }, [])
 
   const setTheme = useCallback(
@@ -434,7 +460,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }): Reac
         toastMessage,
         showToast,
         mobileSidebarOpen,
-        setMobileSidebarOpen
+        setMobileSidebarOpen,
+        splashReplayNonce,
+        triggerSplashReplay
       }}
     >
       {children}

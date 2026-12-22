@@ -34,7 +34,7 @@ const auditDir = smoke ? undefined : process.env['TB_AUDIT_SHOTS_DIR']
 const defaults: Partial<UiSettings> = {
   locale: 'zh', sidebarCollapsed: false, theme: 'h09', uiScale: 1,
   slotOrder: ['profile', 'teaching', 'finance', 'reminders'],
-  showOrnaments: true, buddyMode: 'turtle', buddySnoozeUntil: null
+  showOrnaments: true, splashStyle: 'off', buddyMode: 'turtle', buddySnoozeUntil: null
 }
 
 if (process.platform === 'win32') app.setAppUserModelId('com.tutordesk.tutoringbuddy')
@@ -46,8 +46,16 @@ function resolveAppIconPath(): string | undefined {
 }
 
 function loadRenderer(win: BrowserWindow): Promise<void> {
+  const automated = smoke || Boolean(auditDir)
   const url = process.env['ELECTRON_RENDERER_URL']
-  return !app.isPackaged && url ? win.loadURL(url) : win.loadFile(join(__dirname, '../renderer/index.html'))
+  if (!app.isPackaged && url) {
+    const target = automated ? `${url}${url.includes('?') ? '&' : '?'}nosplash=1` : url
+    return win.loadURL(target)
+  }
+  return win.loadFile(
+    join(__dirname, '../renderer/index.html'),
+    automated ? { query: { nosplash: '1' } } : undefined
+  )
 }
 
 function createWindow(): BrowserWindow {
@@ -226,11 +234,17 @@ async function checkRenderer(shot?: AuditShot) {
     await wait(() => ornaments.getAttribute('aria-checked') === String(enabled), 'ornaments toggle')
     check((await window.tutorApi.getBootstrap()).settings.showOrnaments === enabled, 'Ornaments setting did not persist')
   }
+  for (const style of ['tiles', 'buddy', 'aperture', 'off', 'folio']) {
+    const btn = get('[data-splash-style="' + style + '"]')
+    btn.click()
+    await wait(() => btn.getAttribute('aria-pressed') === 'true', 'splash style ' + style)
+    check((await window.tutorApi.getBootstrap()).settings.splashStyle === style, 'Splash style did not persist: ' + style)
+  }
   get('[data-theme-id="h09"]').click()
   await wait(() => document.documentElement.dataset.theme === 'h09', 'default theme')
   get('[data-section="buddy"]').click()
   await wait(() => document.querySelector('[role="radiogroup"]'), 'buddy settings')
-  for (const mode of ['turtle', 'piggy', 'duo', 'off', 'turtle']) {
+  for (const mode of ['turtle', 'piggy', 'off', 'turtle']) {
     get('[role="radio"][data-buddy-mode="' + mode + '"]').click()
     await wait(() => {
       const buddy = document.querySelector<HTMLElement>('[data-buddy-companion]')

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type {
   BootstrapData,
+  BuddyChatInput,
+  BuddyChatResult,
   CreateAssessmentInput,
   CreateLedgerEntryInput,
   CreateLessonInput,
@@ -34,7 +36,7 @@ import {
   renamePublicLibraryFile,
   writeUploadedFilesToStudentFolder
 } from './files'
-import { generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } from './llm'
+import { chatWithBuddyWithAi, generatePersonaWithAi, generateWeaknessWithAi, testOpenAiConnection } from './llm'
 import { ensureTutorDeskDirs, resolveInsideDataRoot, saveCustomDataRootPath } from './paths'
 import { syncWithWebDav, testWebDavConnection } from './sync/webdavSync'
 import { syncWithSupabase, testSupabaseConnection } from './sync/supabaseSync'
@@ -564,6 +566,19 @@ export function registerTutorIpc(ctx: AppRuntimeContext): void {
       tags: generated.tags,
       content: generated.content
     })
+  })
+
+  ipcMain.handle('tb:chatWithBuddy', async (_e, input: BuddyChatInput): Promise<BuddyChatResult> => {
+    const db = ctx.getDb()
+    const bundle = typeof input.studentId === 'number' ? db.getStudentDetail(input.studentId) : null
+    const profile = db.getActiveApiProfile()
+    const aiReply = await chatWithBuddyWithAi(input, bundle, profile)
+    if (aiReply) return aiReply
+    return {
+      reply: '',
+      expression: 'cheer',
+      source: 'local'
+    }
   })
 
   ipcMain.handle('tb:listPublicFiles', () => listPublicLibraryFiles(ctx.getDataRoot().dataRootPath))

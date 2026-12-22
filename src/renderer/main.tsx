@@ -1,8 +1,13 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './styles/themes.css'
+import './styles/buddy.css'
+import './styles/splash.css'
 import './styles/mobile.css'
+import { applyBootThemeSync } from './components/common/LaunchSplash'
 import { App } from './App'
+
+applyBootThemeSync()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -315,8 +315,8 @@ test('package.json release metadata stays consistent with the update checker con
     repository?: { url?: string }
     build: { buildVersion?: string; publish?: Array<{ provider: string; owner: string; repo: string }>; win?: { icon?: string }; portable?: { artifactName?: string } }
   }
-  assert.equal(pkg.version, '1.2.0')
-  assert.equal(pkg.build.buildVersion, '1.2.0.1')
+  assert.equal(pkg.version, '1.3.0')
+  assert.equal(pkg.build.buildVersion, '1.3.0.1')
   assert.equal(compareVersions(pkg.build.buildVersion!, pkg.version), 1)
   assert.equal(pkg.repository?.url, `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}.git`)
   assert.deepEqual(pkg.build.publish, [{ provider: 'github', owner: GITHUB_OWNER, repo: GITHUB_REPO }])

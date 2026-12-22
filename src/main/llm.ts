@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname } from 'node:path'
-import type { ApiProfile, StudentDetailBundle } from '@shared/types'
+import type { ApiProfile, BuddyChatInput, BuddyChatResult, BuddyEventType, StudentDetailBundle } from '@shared/types'
 import { resolveInsideDataRoot } from './paths'
 
 function normalizeChatCompletionsUrl(baseUrl: string): string {
@@ -254,5 +254,74 @@ ${textExcerpts.join('\n\n') || '暂无文本摘录'}
     content,
     model_used: res.modelUsed,
     source_type: 'ai'
+  }
+}
+
+const VALID_BUDDY_EXPRESSIONS: BuddyEventType[] = [
+  'standing', 'thinking', 'thunder_thinking', 'money', 'celebrate',
+  'cheer', 'commute', 'archive', 'paper_gen', 'resume', 'grading', 'remind'
+]
+
+export async function chatWithBuddyWithAi(
+  input: BuddyChatInput,
+  bundle: StudentDetailBundle | null,
+  profile: ApiProfile | null
+): Promise<BuddyChatResult | null> {
+  if (!profile || !isUsableApiKey(profile.api_key)) return null
+  const isEn = input.locale === 'en'
+  const personaMap: Record<BuddyChatInput['role'], { zh: string; en: string }> = {
+    turtle: {
+      zh: '你是“小乌龟”桌宠助手，陪伴一对一家教老师。性格沉稳、细心、温柔靠谱，擅长安抚节奏和给实用小建议，回复 1~2 句简短自然的话。',
+      en: 'You are Turtle, a calm, observant, reliable desk mascot for a private 1-on-1 tutor. Speak gently, concisely, and reassuringly (1–2 short sentences).'
+    },
+    piggy: {
+      zh: '你是“小猪”桌宠助手，陪伴一对一家教老师。性格元气、热心、爱给老师打气夸夸，说话自然亲切，不端着，回复 1~2 句简短有温度的话。',
+      en: 'You are Piggy, a warm, upbeat, energetic desk mascot for a private 1-on-1 tutor. Speak concisely, cheerfully, and affectionately (1–2 short sentences).'
+    }
+  }
+  const personaPrompt = isEn ? personaMap[input.role].en : personaMap[input.role].zh
+
+  const contextLines: string[] = []
+  if (input.nickname) contextLines.push(isEn ? `Nickname: ${input.nickname}` : `用户给你的昵称：${input.nickname}`)
+  if (input.activeView) contextLines.push(isEn ? `Current page: ${input.activeView}` : `当前页面：${input.activeView}`)
+  if (bundle?.student) {
+    const s = bundle.student
+    const latestScore = bundle.assessments[bundle.assessments.length - 1]
+    contextLines.push(
+      isEn
+        ? `Current student: ${s.name} (${s.grade} ${s.subject}), latest score: ${latestScore ? `${latestScore.score}/${latestScore.full_score}` : 'none'}, weaknesses: ${bundle.latestWeakness?.tags?.join(', ') || 'none'}`
+        : `当前学生：${s.name}（${s.grade}·${s.subject}），最近成绩：${latestScore ? `${latestScore.score}/${latestScore.full_score}` : '暂无'}，薄弱点：${bundle.latestWeakness?.tags?.join('、') || '暂无'}`
+    )
+  }
+
+  const formatGuide = '{"reply":"一句简短自然的回复(<=60字)","expression":"cheer|thinking|celebrate|remind|grading|standing|money"}'
+
+  try {
+    const res = await callOpenAiChat(
+      profile,
+      [
+        {
+          role: 'system',
+          content: `${personaPrompt}\nStrictly reply with one valid JSON object matching: ${formatGuide}`
+        },
+        {
+          role: 'user',
+          content: `${contextLines.length ? `${contextLines.join('\n')}\n\n` : ''}${input.prompt.trim().slice(0, 300)}`
+        }
+      ],
+      220
+    )
+    const parsed = extractJsonObject(res.text)
+    const reply = typeof parsed?.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : res.text.trim().slice(0, 120)
+    const exprCandidate = typeof parsed?.expression === 'string' ? (parsed.expression as BuddyEventType) : 'cheer'
+    const expression: BuddyEventType = VALID_BUDDY_EXPRESSIONS.includes(exprCandidate) ? exprCandidate : 'cheer'
+    return {
+      reply,
+      expression,
+      source: 'ai',
+      modelUsed: res.modelUsed
+    }
+  } catch {
+    return null
   }
 }

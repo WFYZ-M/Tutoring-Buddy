@@ -35,6 +35,9 @@ export default defineConfig({
     }
   },
   renderer: {
+    define: {
+      __TB_BUILD_VERSION__: JSON.stringify(buildVersion)
+    },
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer'),

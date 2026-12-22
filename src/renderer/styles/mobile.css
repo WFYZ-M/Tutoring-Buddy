@@ -256,19 +256,19 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  /* Floating companion: shrink it, keep the tab bar clear, cap popup width. */
+  /* Floating companion: keep the tab bar clear and cap popup width. */
   [data-buddy-companion] {
     padding-bottom: calc(var(--mobile-nav-height) + var(--safe-bottom));
   }
 
   [data-buddy-companion] > div:first-child {
-    transform: scale(0.82);
+    transform: scale(0.84);
     transform-origin: center bottom;
   }
 
   [data-buddy-companion] > div[role='dialog'] {
-    width: min(13.5rem, calc(100vw - 2rem)) !important;
-    max-width: calc(100vw - 2rem) !important;
+    width: min(18.5rem, calc(100vw - 1.5rem)) !important;
+    max-width: calc(100vw - 1.5rem) !important;
   }
 
   [data-buddy-companion] > div[role='status'] {

@@ -39,14 +39,40 @@ export type ThemeId =
   | 'd01' | 'd02' | 'd03'
   | 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c06' | 'c07' | 'c08' | 'c09'
 
-export type BuddyMode = 'turtle' | 'piggy' | 'duo' | 'off'
+export type BuddyRole = 'turtle' | 'piggy'
+export type BuddyMode = BuddyRole | 'off'
+export type SplashStyle = 'folio' | 'tiles' | 'buddy' | 'aperture' | 'off'
 export type BuddyEdge = 'left' | 'right' | 'top' | 'bottom'
 export interface BuddyAnchor { edge: BuddyEdge; ratio: number }
+export type BuddyAppearance = 'cutout' | 'badge'
+export type BuddyMotionLevel = 'lively' | 'gentle' | 'still'
+export type BuddyChattiness = 'chatty' | 'balanced' | 'events' | 'silent'
+export type BuddyDoubleClickAction = 'pet' | 'note' | 'pomodoro' | 'cycle' | 'treat' | 'chase' | 'trick' | 'fortune'
+export type BuddyAccessory = 'none' | 'grad_cap' | 'glasses' | 'bow' | 'star' | 'crown' | 'coffee'
+export interface BuddyFreePosition { xRatio: number; yRatio: number }
+export interface BuddyNicknames {
+  turtle: string
+  piggy: string
+}
+export interface BuddyChatInput {
+  prompt: string
+  role: BuddyRole
+  nickname?: string
+  locale?: AppLocale
+  activeView?: NavViewId
+  studentId?: number | null
+}
+export interface BuddyChatResult {
+  reply: string
+  expression: BuddyEventType
+  source: 'ai' | 'local'
+  modelUsed?: string
+}
 export type SettingsSectionId = 'appearance' | 'buddy' | 'api' | 'sync' | 'data' | 'about'
 export type TeachingTabId = 'scores' | 'calendar' | 'weakness' | 'materials'
 export type BuddyEventType = 'idle' | 'standing' | 'thunder_thinking' | 'thinking' | 'money' | 'celebrate' | 'cheer' | 'commute' | 'archive' | 'paper_gen' | 'resume' | 'grading' | 'remind' | 'sleep'
 export type BuddyEventPriority = 'low' | 'normal' | 'high'
-export interface BuddyEventInput { type: BuddyEventType; message?: string; durationMs?: number; priority?: BuddyEventPriority; sticky?: boolean }
+export interface BuddyEventInput { type: BuddyEventType; message?: string; secondMessage?: string; durationMs?: number; priority?: BuddyEventPriority; sticky?: boolean }
 export interface BuddyEventState extends BuddyEventInput { id: number; timestamp: number }
 
 export type LessonStatus = 'scheduled' | 'completed' | 'canceled'
@@ -80,13 +106,29 @@ export interface UiSettings {
   hideMoney: boolean
   activeStudentId: number | null
   showOrnaments: boolean
+  splashStyle: SplashStyle
   buddyMode: BuddyMode
+  buddySize: number // 48 ~ 152 (px)
+  buddyAppearance: BuddyAppearance
+  buddyOpacity: number // 0.45 ~ 1.0
+  buddyMotion: BuddyMotionLevel
+  buddyChattiness: BuddyChattiness
   buddyHoverStand: boolean
+  buddyPeekEnabled: boolean
   buddySnapEnabled: boolean
+  buddyPositionLocked: boolean
   buddyEventReaction: boolean
   buddyNapEnabled: boolean
+  buddyStrollEnabled: boolean
+  buddySoundEnabled: boolean
+  buddyDoubleClickAction: BuddyDoubleClickAction
+  buddyAccessory: BuddyAccessory
+  buddyNicknames: BuddyNicknames
   buddyAnchor: BuddyAnchor
+  buddyFreePos: BuddyFreePosition | null
   buddySnoozeUntil: number | null
+  buddyBondXp: number
+  buddyPetCount: number
   syncMode: SyncMode
   webdavConfig: WebDavConfig
   supabaseConfig: SupabaseConfig
@@ -622,6 +664,7 @@ export interface TutorBuddyApi {
     model_used: string
   }>
   generateAiWeaknessReport(studentId: number): Promise<WeaknessReportDto>
+  chatWithBuddy(input: BuddyChatInput): Promise<BuddyChatResult>
 
   listPublicFiles(): Promise<PublicLibraryFile[]>
   pickAndAddPublicFiles(category?: string): Promise<PublicLibraryFile[]>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { THEME_GROUPS } from '@shared/themes'
 import type { ThemeGroup } from '@shared/themes'
+import type { SplashStyle } from '@shared/types'
 import { useTutor } from '../../state/TutorContext'
 import { MoonIcon, RotateCcwIcon } from '../common/Icons'
 
@@ -131,7 +132,7 @@ const SCALE_MAX = 125
 const SCALE_DEBOUNCE_MS = 150
 
 export function AppearanceSection(): React.ReactElement {
-  const { t, locale, settings, setTheme, setLocale, updateUiSettings } = useTutor()
+  const { t, locale, settings, setTheme, setLocale, updateUiSettings, triggerSplashReplay } = useTutor()
 
   /* ---- UI scale: live feedback while dragging, debounced persistence ---- */
   const [scalePct, setScalePct] = useState(() => Math.round(settings.uiScale * 100))
@@ -276,6 +277,106 @@ export function AppearanceSection(): React.ReactElement {
           onChange={(v) => void updateUiSettings({ showOrnaments: v })}
         />
       </SettingRow>
+
+      {/* Launch Splash Switcher & Live Preview */}
+      {(() => {
+        const splashOptions: Array<{ id: SplashStyle; zh: string; en: string; descZh: string; descEn: string }> = [
+          {
+            id: 'folio',
+            zh: '书桌掀页',
+            en: 'Editorial Folio',
+            descZh: '左侧书脊衔接导航栏，书签丝带垂落、标题印字并描边主题纹样，掀页露出工作台（~1.45s）。',
+            descEn: 'Left spine aligns with your sidebar, ribbon drops, theme ornament traces in, and the cover lifts open (~1.45s).'
+          },
+          {
+            id: 'tiles',
+            zh: '四象限落桌',
+            en: 'Desk Tiles',
+            descZh: '2×2 语义瓷砖磁吸拼合并亮起细光缝，退场向外舒展直入学生四象限工作台（~1.25s）。',
+            descEn: '2×2 semantic quadrant tiles snap together with an accent seam, then expand directly into the workspace (~1.25s).'
+          },
+          {
+            id: 'buddy',
+            zh: '伙伴签到',
+            en: 'Buddy Check-In',
+            descZh: '小乌龟 / 小猪从地平线轻弹登场并问候签到，随后沿弧线精准飞入桌宠所在位置（~1.48s）。',
+            descEn: 'Your turtle or piggy pops in above the horizon with a greeting, then glides straight to its live desk spot (~1.48s).'
+          },
+          {
+            id: 'aperture',
+            zh: '光圈校准',
+            en: 'Aperture Focus',
+            descZh: '轻柔微虚化实景工作台托底，四角对焦锁止后品牌图标直飞顶栏左上角，极速利落（~0.88s）。',
+            descEn: 'Soft-focus live workspace backdrop with precision corners locking on your brand pill before docking to the title bar (~0.88s).'
+          },
+          {
+            id: 'off',
+            zh: '关闭',
+            en: 'Off',
+            descZh: '启动时不播放开屏动画，直接进入工作台。',
+            descEn: 'Skip the launch splash animation and enter the workspace immediately.'
+          }
+        ]
+        const activeOption = splashOptions.find((o) => o.id === settings.splashStyle) ?? splashOptions[0]
+        return (
+          <SettingRow
+            stacked
+            title={t('启动开屏动画', 'Launch Splash Animation')}
+            desc={t(
+              '每次冷启动播放的开屏仪式风格，点击任意处或按 Esc 可随时跳过。',
+              'Choose the cold-launch opening style. Click anywhere or press Esc at any time to skip.'
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label={t('启动开屏动画', 'Launch Splash Animation')}
+              >
+                {splashOptions.map((opt) => {
+                  const selected = settings.splashStyle === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-splash-style={opt.id}
+                      aria-pressed={selected}
+                      className={selected ? 'btn-primary' : 'btn-ghost'}
+                      style={{ fontSize: '0.78rem', padding: '0.36rem 0.72rem' }}
+                      onClick={() => void updateUiSettings({ splashStyle: opt.id })}
+                    >
+                      {t(opt.zh, opt.en)}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <button
+                type="button"
+                data-splash-preview-btn
+                className="btn-ghost inline-flex items-center gap-1.5"
+                disabled={settings.splashStyle === 'off'}
+                style={{
+                  fontSize: '0.78rem',
+                  padding: '0.36rem 0.78rem',
+                  opacity: settings.splashStyle === 'off' ? 0.45 : 1,
+                  cursor: settings.splashStyle === 'off' ? 'not-allowed' : 'pointer'
+                }}
+                onClick={() => triggerSplashReplay()}
+              >
+                <RotateCcwIcon size={13} />
+                <span>{t('预览开屏', 'Preview Splash')}</span>
+              </button>
+            </div>
+            <div
+              className="card-inner rounded-lg px-3 py-2"
+              style={{ fontSize: '0.74rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}
+            >
+              {t(activeOption.descZh, activeOption.descEn)}
+            </div>
+          </SettingRow>
+        )
+      })()}
 
       {/* Language */}
       <SettingRow title={t('界面语言', 'Language')} desc={t('立即切换全部界面文字。', 'Switches all interface text instantly.')}>

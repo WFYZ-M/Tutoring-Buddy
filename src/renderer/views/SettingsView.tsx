@@ -55,6 +55,7 @@ const SECTIONS: SectionMeta[] = [
       { zh: '主题配色', en: 'Theme Colors', kw: 'theme palette skin dark 皮肤 暗色 深色 夜间' },
       { zh: '界面缩放', en: 'Interface Scale', kw: 'zoom scale font size 字体 大小 缩放 ctrl' },
       { zh: '主题装饰纹样', en: 'Theme Ornaments', kw: 'ornament decoration 装饰 纹样 背景' },
+      { zh: '启动开屏动画', en: 'Launch Splash Animation', kw: 'splash launch opening intro folio tiles buddy aperture 开屏 启动 动画 掀页 仪式' },
       { zh: '界面语言', en: 'Language', kw: 'locale 中文 english 语言 简体' }
     ]
   },

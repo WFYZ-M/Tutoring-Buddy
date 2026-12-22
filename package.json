@@ -1,7 +1,7 @@
 {
   "name": "tutoring-buddy",
   "productName": "Tutoring Buddy",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Windows 本地优先一对一家教辅助工作台",
   "license": "MIT",
   "repository": {
@@ -56,7 +56,7 @@
   "build": {
     "appId": "com.tutordesk.tutoringbuddy",
     "productName": "Tutoring Buddy",
-    "buildVersion": "1.2.0.1",
+    "buildVersion": "1.3.0.1",
     "copyright": "Copyright (c) 2026 WFYZ-M",
     "directories": {
       "output": "release"
@@ -90,7 +90,7 @@
       ]
     },
     "portable": {
-      "artifactName": "TutoringBuddy_v1.2.0.1_Portable_x64.${ext}"
+      "artifactName": "TutoringBuddy_v1.3.0.1_Portable_x64.${ext}"
     },
     "publish": [
       {

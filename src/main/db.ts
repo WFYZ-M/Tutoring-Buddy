@@ -9,8 +9,15 @@ import type {
   Assessment,
   BackupExportResult,
   BackupImportResult,
+  BuddyAccessory,
+  BuddyAppearance,
+  BuddyChattiness,
+  BuddyDoubleClickAction,
   BuddyEdge,
+  BuddyFreePosition,
   BuddyMode,
+  BuddyMotionLevel,
+  BuddyNicknames,
   CreateAssessmentInput,
   CreateLedgerEntryInput,
   CreateLessonInput,
@@ -33,6 +40,7 @@ import type {
   SyncMode,
   SaveResumeInput,
   SaveWeaknessReportInput,
+  SplashStyle,
   Student,
   StudentDetailBundle,
   TutorResumeDto,
@@ -44,8 +52,36 @@ import { ensureStudentDir, getStudentFolderRelative } from './paths'
 
 const VALID_QUADRANTS: QuadrantId[] = ['profile', 'teaching', 'finance', 'reminders']
 const VALID_BUDDY_EDGES: BuddyEdge[] = ['left', 'right', 'top', 'bottom']
-const VALID_BUDDY_MODES: BuddyMode[] = ['turtle', 'piggy', 'duo', 'off']
+const VALID_BUDDY_MODES: BuddyMode[] = ['turtle', 'piggy', 'off']
+const VALID_BUDDY_APPEARANCES: BuddyAppearance[] = ['cutout', 'badge']
+const VALID_BUDDY_MOTIONS: BuddyMotionLevel[] = ['lively', 'gentle', 'still']
+const VALID_BUDDY_CHATTINESS: BuddyChattiness[] = ['chatty', 'balanced', 'events', 'silent']
+const VALID_BUDDY_DBLCLICK: BuddyDoubleClickAction[] = ['pet', 'note', 'pomodoro', 'cycle', 'treat', 'chase', 'trick', 'fortune']
+const VALID_BUDDY_ACCESSORIES: BuddyAccessory[] = ['none', 'grad_cap', 'glasses', 'bow', 'star', 'crown', 'coffee']
+const VALID_SPLASH_STYLES: SplashStyle[] = ['folio', 'tiles', 'buddy', 'aperture', 'off']
 const VALID_THEME_IDS = new Set(ALL_THEMES.map((theme) => theme.id))
+
+function normalizeBuddyFreePos(raw: unknown): BuddyFreePosition | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as { xRatio?: unknown; yRatio?: unknown }
+  const x = Number(r.xRatio)
+  const y = Number(r.yRatio)
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  return {
+    xRatio: Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000,
+    yRatio: Math.round(Math.min(1, Math.max(0, y)) * 1000) / 1000
+  }
+}
+
+function normalizeBuddyNicknames(raw: unknown): BuddyNicknames {
+  if (!raw || typeof raw !== 'object') return { turtle: '', piggy: '' }
+  const r = raw as { turtle?: unknown; piggy?: unknown }
+  const clean = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 16) : '')
+  return {
+    turtle: clean(r.turtle),
+    piggy: clean(r.piggy)
+  }
+}
 
 function normalizeSlotOrder(raw: unknown): QuadrantId[] {
   if (!Array.isArray(raw)) return [...VALID_QUADRANTS]
@@ -68,13 +104,29 @@ const DEFAULT_SETTINGS: UiSettings = {
   hideMoney: false,
   activeStudentId: null,
   showOrnaments: true,
+  splashStyle: 'folio',
   buddyMode: 'turtle',
+  buddySize: 84,
+  buddyAppearance: 'cutout',
+  buddyOpacity: 0.96,
+  buddyMotion: 'lively',
+  buddyChattiness: 'balanced',
   buddyHoverStand: true,
-  buddySnapEnabled: true,
+  buddyPeekEnabled: true,
+  buddySnapEnabled: false,
+  buddyPositionLocked: false,
   buddyEventReaction: true,
   buddyNapEnabled: true,
+  buddyStrollEnabled: true,
+  buddySoundEnabled: true,
+  buddyDoubleClickAction: 'pet',
+  buddyAccessory: 'none',
+  buddyNicknames: { turtle: '', piggy: '' },
   buddyAnchor: { edge: 'right', ratio: 0.85 },
+  buddyFreePos: null,
   buddySnoozeUntil: null,
+  buddyBondXp: 0,
+  buddyPetCount: 0,
   syncMode: 'none',
   webdavConfig: { url: '', username: '', encryptedPassword: '', remotePath: '/TutorDeskSync' },
   supabaseConfig: { url: '', anonKey: '', bucketName: 'tutor-files' },
@@ -253,15 +305,31 @@ export class TutorDatabase {
         hideMoney: parsed.hideMoney ?? false,
         activeStudentId: parsed.activeStudentId ?? null,
         showOrnaments: typeof parsed.showOrnaments === 'boolean' ? parsed.showOrnaments : DEFAULT_SETTINGS.showOrnaments,
+        splashStyle: VALID_SPLASH_STYLES.includes(parsed.splashStyle as SplashStyle) ? parsed.splashStyle as SplashStyle : DEFAULT_SETTINGS.splashStyle,
         buddyMode: VALID_BUDDY_MODES.includes(parsed.buddyMode as BuddyMode) ? parsed.buddyMode as BuddyMode : DEFAULT_SETTINGS.buddyMode,
+        buddySize: Number.isFinite(Number(parsed.buddySize)) ? Math.round(Math.min(152, Math.max(48, Number(parsed.buddySize)))) : DEFAULT_SETTINGS.buddySize,
+        buddyAppearance: VALID_BUDDY_APPEARANCES.includes(parsed.buddyAppearance as BuddyAppearance) ? parsed.buddyAppearance as BuddyAppearance : DEFAULT_SETTINGS.buddyAppearance,
+        buddyOpacity: Number.isFinite(Number(parsed.buddyOpacity)) ? Math.round(Math.min(1, Math.max(0.45, Number(parsed.buddyOpacity))) * 100) / 100 : DEFAULT_SETTINGS.buddyOpacity,
+        buddyMotion: VALID_BUDDY_MOTIONS.includes(parsed.buddyMotion as BuddyMotionLevel) ? parsed.buddyMotion as BuddyMotionLevel : DEFAULT_SETTINGS.buddyMotion,
+        buddyChattiness: VALID_BUDDY_CHATTINESS.includes(parsed.buddyChattiness as BuddyChattiness) ? parsed.buddyChattiness as BuddyChattiness : DEFAULT_SETTINGS.buddyChattiness,
         buddyHoverStand: typeof parsed.buddyHoverStand === 'boolean' ? parsed.buddyHoverStand : DEFAULT_SETTINGS.buddyHoverStand,
+        buddyPeekEnabled: typeof parsed.buddyPeekEnabled === 'boolean' ? parsed.buddyPeekEnabled : DEFAULT_SETTINGS.buddyPeekEnabled,
         buddySnapEnabled: typeof parsed.buddySnapEnabled === 'boolean' ? parsed.buddySnapEnabled : DEFAULT_SETTINGS.buddySnapEnabled,
+        buddyPositionLocked: typeof parsed.buddyPositionLocked === 'boolean' ? parsed.buddyPositionLocked : DEFAULT_SETTINGS.buddyPositionLocked,
         buddyEventReaction: typeof parsed.buddyEventReaction === 'boolean' ? parsed.buddyEventReaction : DEFAULT_SETTINGS.buddyEventReaction,
         buddyNapEnabled: typeof parsed.buddyNapEnabled === 'boolean' ? parsed.buddyNapEnabled : DEFAULT_SETTINGS.buddyNapEnabled,
+        buddyStrollEnabled: typeof parsed.buddyStrollEnabled === 'boolean' ? parsed.buddyStrollEnabled : DEFAULT_SETTINGS.buddyStrollEnabled,
+        buddySoundEnabled: typeof parsed.buddySoundEnabled === 'boolean' ? parsed.buddySoundEnabled : DEFAULT_SETTINGS.buddySoundEnabled,
+        buddyDoubleClickAction: VALID_BUDDY_DBLCLICK.includes(parsed.buddyDoubleClickAction as BuddyDoubleClickAction) ? parsed.buddyDoubleClickAction as BuddyDoubleClickAction : DEFAULT_SETTINGS.buddyDoubleClickAction,
+        buddyAccessory: VALID_BUDDY_ACCESSORIES.includes(parsed.buddyAccessory as BuddyAccessory) ? parsed.buddyAccessory as BuddyAccessory : DEFAULT_SETTINGS.buddyAccessory,
+        buddyNicknames: normalizeBuddyNicknames(parsed.buddyNicknames),
         buddyAnchor: parsed.buddyAnchor && typeof parsed.buddyAnchor === 'object' && VALID_BUDDY_EDGES.includes(parsed.buddyAnchor.edge) && Number.isFinite(parsed.buddyAnchor.ratio)
           ? { edge: parsed.buddyAnchor.edge, ratio: Math.min(0.95, Math.max(0.05, parsed.buddyAnchor.ratio)) }
           : DEFAULT_SETTINGS.buddyAnchor,
+        buddyFreePos: normalizeBuddyFreePos(parsed.buddyFreePos),
         buddySnoozeUntil: typeof parsed.buddySnoozeUntil === 'number' && Number.isFinite(parsed.buddySnoozeUntil) && parsed.buddySnoozeUntil >= 0 ? parsed.buddySnoozeUntil : null,
+        buddyBondXp: Number.isFinite(Number(parsed.buddyBondXp)) ? Math.max(0, Math.round(Number(parsed.buddyBondXp))) : DEFAULT_SETTINGS.buddyBondXp,
+        buddyPetCount: Number.isFinite(Number(parsed.buddyPetCount)) ? Math.max(0, Math.round(Number(parsed.buddyPetCount))) : DEFAULT_SETTINGS.buddyPetCount,
         syncMode: parsed.syncMode === 'webdav' || parsed.syncMode === 'supabase' ? parsed.syncMode : 'none',
         webdavConfig: { ...DEFAULT_SETTINGS.webdavConfig, ...(parsed.webdavConfig ?? {}) },
         supabaseConfig: { ...DEFAULT_SETTINGS.supabaseConfig, ...(parsed.supabaseConfig ?? {}) },
@@ -284,8 +352,20 @@ export class TutorDatabase {
     next.sidebarWidth = Math.round(Math.min(340, Math.max(170, Number(next.sidebarWidth))))
     next.slotOrder = normalizeSlotOrder(next.slotOrder)
     if (!VALID_THEME_IDS.has(next.theme)) next.theme = DEFAULT_SETTINGS.theme
+    if (!VALID_SPLASH_STYLES.includes(next.splashStyle)) next.splashStyle = DEFAULT_SETTINGS.splashStyle
     if (!VALID_BUDDY_MODES.includes(next.buddyMode)) next.buddyMode = DEFAULT_SETTINGS.buddyMode
-    for (const key of ['showOrnaments', 'buddyHoverStand', 'buddySnapEnabled', 'buddyEventReaction', 'buddyNapEnabled'] as const) {
+    next.buddySize = Number.isFinite(Number(next.buddySize)) ? Math.round(Math.min(152, Math.max(48, Number(next.buddySize)))) : DEFAULT_SETTINGS.buddySize
+    if (!VALID_BUDDY_APPEARANCES.includes(next.buddyAppearance)) next.buddyAppearance = DEFAULT_SETTINGS.buddyAppearance
+    next.buddyOpacity = Number.isFinite(Number(next.buddyOpacity)) ? Math.round(Math.min(1, Math.max(0.45, Number(next.buddyOpacity))) * 100) / 100 : DEFAULT_SETTINGS.buddyOpacity
+    if (!VALID_BUDDY_MOTIONS.includes(next.buddyMotion)) next.buddyMotion = DEFAULT_SETTINGS.buddyMotion
+    if (!VALID_BUDDY_CHATTINESS.includes(next.buddyChattiness)) next.buddyChattiness = DEFAULT_SETTINGS.buddyChattiness
+    if (!VALID_BUDDY_DBLCLICK.includes(next.buddyDoubleClickAction)) next.buddyDoubleClickAction = DEFAULT_SETTINGS.buddyDoubleClickAction
+    if (!VALID_BUDDY_ACCESSORIES.includes(next.buddyAccessory)) next.buddyAccessory = DEFAULT_SETTINGS.buddyAccessory
+    next.buddyNicknames = normalizeBuddyNicknames(next.buddyNicknames)
+    next.buddyFreePos = normalizeBuddyFreePos(next.buddyFreePos)
+    next.buddyBondXp = Number.isFinite(Number(next.buddyBondXp)) ? Math.max(0, Math.round(Number(next.buddyBondXp))) : 0
+    next.buddyPetCount = Number.isFinite(Number(next.buddyPetCount)) ? Math.max(0, Math.round(Number(next.buddyPetCount))) : 0
+    for (const key of ['showOrnaments', 'buddyHoverStand', 'buddyPeekEnabled', 'buddySnapEnabled', 'buddyPositionLocked', 'buddyEventReaction', 'buddyNapEnabled', 'buddyStrollEnabled', 'buddySoundEnabled'] as const) {
       if (typeof next[key] !== 'boolean') next[key] = DEFAULT_SETTINGS[key]
     }
     next.buddyAnchor = next.buddyAnchor && VALID_BUDDY_EDGES.includes(next.buddyAnchor.edge) && Number.isFinite(next.buddyAnchor.ratio)

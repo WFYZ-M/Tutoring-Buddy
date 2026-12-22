@@ -7,6 +7,7 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav'
 import { CreateStudentModal } from './components/student/CreateStudentModal'
 import { ToastBar } from './components/common/ToastBar'
 import { BuddyCompanion } from './components/common/BuddyCompanion'
+import { LaunchSplash } from './components/common/LaunchSplash'
 import { StudentProfileView } from './views/StudentProfileView'
 import { ResumeView } from './views/ResumeView'
 import { ApiSettingsView } from './views/ApiSettingsView'
@@ -206,6 +207,7 @@ export function App(): React.ReactElement {
   return (
     <TutorProvider>
       <WorkspaceShell />
+      <LaunchSplash />
     </TutorProvider>
   )
 }

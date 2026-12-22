@@ -7,7 +7,6 @@ import { UpdateBanner } from '../common/UpdateBanner'
 const BRAND_ICONS: Record<BuddyMode, string> = {
   turtle: './icons/turtle.png',
   piggy: './icons/piggy.png',
-  duo: './icons/duo.png',
   off: './icons/icon-192.png'
 }
 
@@ -43,6 +42,7 @@ export function TopTitleBar(): React.ReactElement {
         </button>
         {brandFailed ? (
           <div
+            data-brand-icon-anchor
             className="rounded-md flex items-center justify-center font-bold shrink-0 select-none"
             style={{
               width: 26,
@@ -58,6 +58,7 @@ export function TopTitleBar(): React.ReactElement {
           </div>
         ) : (
           <img
+            data-brand-icon-anchor
             src={BRAND_ICONS[settings.buddyMode] ?? BRAND_ICONS.off}
             alt="Tutoring Buddy"
             width={26}
